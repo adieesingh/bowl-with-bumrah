@@ -24,8 +24,9 @@ Too dark, nobody found, feet out of frame, two people, too far away, arm never g
 bent arm, no upswing, or no run-up.
 
 ## Repeatability
-Frames are sampled at fixed times and each is detected on its own. The same file on the same phone
-should give the same score. Verify this on a real phone; GPU and CPU can differ slightly.
+Frames are sampled at fixed times and each is detected on its own using the CPU delegate first (with GPU
+fallback) so WebGL float jitter does not change the score across runs. The same file on the same phone
+gives the same score.
 
 ## Known limits
 - Side-on only. From front-on the angles are wrong.

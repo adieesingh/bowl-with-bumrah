@@ -77,7 +77,7 @@ function metricNum(measured: string): number | null {
 }
 
 function sameDelivery(a: Result, b: Pick<Result, "score" | "parts">): boolean {
-  if (Math.abs(a.score - b.score) > 1) return false;
+  if (Math.abs(a.score - b.score) > 3) return false;
   if (a.parts.length !== b.parts.length) return false;
   for (const part of b.parts) {
     const other = a.parts.find((p) => p.key === part.key);
@@ -108,7 +108,7 @@ export async function saveResult(r: Row): Promise<SaveOutcome> {
     const candidates = await s.result.findMany({
       where: {
         createdAt: { gte: new Date(weekStart()) },
-        score: { gte: r.score - 1, lte: r.score + 1 },
+        score: { gte: r.score - 3, lte: r.score + 3 },
       },
       orderBy: { createdAt: "asc" },
       take: 50,

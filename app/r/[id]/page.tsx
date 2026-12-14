@@ -44,9 +44,10 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <div className="stack-lg">
       {isDuplicate && (
-        <p className="card muted" role="status">
-          You&apos;ve already bowled this clip — showing your existing score without adding a duplicate entry to the leaderboard.
-        </p>
+        <div className="card coach-card stack-sm" role="status">
+          <span className="kicker">Duplicate clip</span>
+          <p>You&apos;ve already bowled this clip — showing the saved score without adding another leaderboard entry.</p>
+        </div>
       )}
       <section className="card score-panel anim-rise">
         <span className="kicker">{r.name} · {r.city}</span>
