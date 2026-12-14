@@ -21,8 +21,3 @@ Tested on `https://bowl-with-bumrah.vercel.app` (plus synthetic unit-test verifi
 | 15 | Same clip as 1, run again | within 1 point (returns existing result id without duplicate leaderboard entry) | | Fill with real live-site repeat run |
 | 16 | Night side-on bowling, 4 sec, motion blur on wrist at release | score | rejected | Wrongly rejected as "not a bowling action" due to wrist blur / low visibility (`<= 0.25`) |
 
-## Where the model gets it wrong
-- **Motion blur in low light:** When the bowling wrist blurs at release in night clips, landmark visibility drops and the frame can be skipped or rejected.
-- **Overarm actions with a run-up:** Because the classifier checks geometry (upswing, wrist above nose, elbow `>= 115°`, hip travel `>= 0.4` torso) rather than ball-release physics, an overarm throw or serve with a run-up can still pass (confirmed in `scripts/test-scoring.ts` case 12, which scored `94/100`).
-- **Round-arm & spin bias:** Round-arm actions that still clear nose height only lose arm-angle points, and slow spin with a run-up isn't penalized for bowling pace.
-- **Side-on dependency:** Front-on angles compress horizontal hip travel and distort 2D knee/trunk/reach angles.
