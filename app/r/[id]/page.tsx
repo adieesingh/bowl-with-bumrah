@@ -5,7 +5,10 @@ import { Replay } from "@/components/Replay";
 import { Share } from "@/components/Share";
 import { getResult } from "@/lib/store";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ duplicate?: string }>;
+};
 
 const TARGETS: Record<string, string> = {
   knee: "Full marks: 170°+ straight front leg at release",
@@ -28,9 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title, openGraph: { title, description: "Got the action? Prove it." } };
 }
 
-export default async function Page({ params }: Props) {
-  const r = await getResult((await params).id);
+export default async function Page({ params, searchParams }: Props) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const r = await getResult(id);
   if (!r) notFound();
+  const isDuplicate = query.duplicate === "1";
 
   const radius = 84;
   const circumference = 2 * Math.PI * radius;
@@ -38,6 +43,11 @@ export default async function Page({ params }: Props) {
 
   return (
     <div className="stack-lg">
+      {isDuplicate && (
+        <p className="card muted" role="status">
+          You&apos;ve already bowled this clip — showing your existing score without adding a duplicate entry to the leaderboard.
+        </p>
+      )}
       <section className="card score-panel anim-rise">
         <span className="kicker">{r.name} · {r.city}</span>
         <h1>{r.name}&apos;s Bumrah Score</h1>

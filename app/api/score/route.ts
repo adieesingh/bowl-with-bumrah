@@ -30,7 +30,7 @@ export async function POST(req: Request) {
 
   const text = await req.text();
   if (text.length > 4_000_000) return say("That clip is too big to check.", 413);
-  let body: { name?: unknown; city?: unknown; clip?: Clip };
+  let body: { name?: unknown; city?: unknown; clip?: Clip; videoHash?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
@@ -47,14 +47,24 @@ export async function POST(req: Request) {
   if (!scored.ok) return say(scored.reason, 422);
 
   const id = randomBytes(12).toString("base64url");
-  const fingerprint = createHash("sha256").update(JSON.stringify(body.clip.frames)).digest("hex");
+  const videoHash = typeof body.videoHash === "string" && /^[0-9a-f]{64}$/.test(body.videoHash) ? body.videoHash : null;
+  const poseDigest = createHash("sha256")
+    .update(
+      JSON.stringify(
+        body.clip.frames.map((f) =>
+          f.pose ? f.pose.map((p) => [Math.round(p.x * 50), Math.round(p.y * 50)]) : null,
+        ),
+      ),
+    )
+    .digest("hex");
+  const fingerprint = videoHash ?? poseDigest;
   try {
     const outcome = await saveResult({
       id, name, city, fingerprint, score: scored.score, parts: scored.parts, tip: scored.tip,
       createdAt: new Date().toISOString(),
     });
     if (!outcome.saved) {
-      if (outcome.id) return Response.json({ id: outcome.id });
+      if (outcome.id) return Response.json({ id: outcome.id, duplicate: true });
       return say("You've already sent us this ball. Bowl a new one.", 409);
     }
   } catch (e) {

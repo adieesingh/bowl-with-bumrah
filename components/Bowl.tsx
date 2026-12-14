@@ -6,6 +6,30 @@ import { extractClip, MAX_SECONDS } from "@/lib/pose";
 import { scoreClip } from "@/lib/scoring";
 import { Placement } from "./Placement";
 
+async function hashVideo(blob: Blob): Promise<string | undefined> {
+  if (!globalThis.crypto?.subtle) return undefined;
+  const chunk = 65_536;
+  const parts: ArrayBuffer[] = [new TextEncoder().encode(`${blob.size}:`).buffer];
+  const slices =
+    blob.size <= chunk * 3
+      ? [blob]
+      : [
+          blob.slice(0, chunk),
+          blob.slice(Math.floor(blob.size / 2), Math.floor(blob.size / 2) + chunk),
+          blob.slice(blob.size - chunk),
+        ];
+  for (const s of slices) parts.push(await s.arrayBuffer());
+  const total = parts.reduce((n, b) => n + b.byteLength, 0);
+  const buf = new Uint8Array(total);
+  let offset = 0;
+  for (const p of parts) {
+    buf.set(new Uint8Array(p), offset);
+    offset += p.byteLength;
+  }
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function Bowl() {
   const router = useRouter();
   const live = useRef<HTMLVideoElement>(null);
@@ -46,11 +70,12 @@ export function Bowl() {
       const check = scoreClip(clip);
       if (!check.ok) throw new Error(check.reason);
       setProgress({ done: 1, label: "Adding up your score" });
-      const res = await fetch("/api/score", { method: "POST", body: JSON.stringify({ name, city, clip }) });
+      const videoHash = await hashVideo(video).catch(() => undefined);
+      const res = await fetch("/api/score", { method: "POST", body: JSON.stringify({ name, city, clip, videoHash }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Something went wrong. Try again.");
       await saveClip(data.id, video, clip).catch(() => {});
-      router.push(`/r/${data.id}`);
+      router.push(data.duplicate ? `/r/${data.id}?duplicate=1` : `/r/${data.id}`);
     } catch (e) {
       setProgress(null);
       setError(e instanceof Error ? e.message : "Something went wrong. Try again.");

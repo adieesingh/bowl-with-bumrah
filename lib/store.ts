@@ -71,10 +71,32 @@ const fromDb = (r: {
 
 export type SaveOutcome = { saved: true; id: string } | { saved: false; id: string | null };
 
-/** Returns `{ saved: false, id }` if this exact movement was already submitted. */
+function metricNum(measured: string): number | null {
+  const m = /-?\d+(?:\.\d+)?/.exec(measured);
+  return m ? Number(m[0]) : null;
+}
+
+function sameDelivery(a: Result, b: Pick<Result, "score" | "parts">): boolean {
+  if (Math.abs(a.score - b.score) > 1) return false;
+  if (a.parts.length !== b.parts.length) return false;
+  for (const part of b.parts) {
+    const other = a.parts.find((p) => p.key === part.key);
+    if (!other) return false;
+    const n1 = metricNum(other.measured);
+    const n2 = metricNum(part.measured);
+    if (n1 === null || n2 === null) return false;
+    const tol = part.key === "reach" ? 0.03 : 2;
+    if (Math.abs(n1 - n2) > tol) return false;
+  }
+  return true;
+}
+
+/** Returns `{ saved: false, id }` if this exact or near-identical movement was already submitted. */
 export async function saveResult(r: Row): Promise<SaveOutcome> {
   const saveLocal = (): SaveOutcome => {
-    const existing = memory.find((m) => m.fingerprint === r.fingerprint);
+    const existing = memory.find(
+      (m) => m.fingerprint === r.fingerprint || (m.createdAt >= weekStart() && sameDelivery(m, r)),
+    );
     if (existing) return { saved: false, id: existing.id };
     memory.push(r);
     return { saved: true, id: r.id };
@@ -83,6 +105,16 @@ export async function saveResult(r: Row): Promise<SaveOutcome> {
   if (!s) return saveLocal();
   try {
     await s.result.deleteMany({ where: { createdAt: { lt: new Date(cutoff()) } } });
+    const candidates = await s.result.findMany({
+      where: {
+        createdAt: { gte: new Date(weekStart()) },
+        score: { gte: r.score - 1, lte: r.score + 1 },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 50,
+    });
+    const near = candidates.map(fromDb).find((c) => sameDelivery(c, r));
+    if (near) return { saved: false, id: near.id };
     await s.result.create({
       data: {
         id: r.id,

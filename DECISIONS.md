@@ -17,9 +17,11 @@ and the brief says extra pages and features count against you.
 - Video never leaves the phone. Only joint positions are sent. So the skeleton replay is visible only
   to the bowler on their own device; people opening a shared link see the score and breakdown.
 - The score is calculated on the server and result ids are random (`12` random bytes, base64url).
-  Duplicate joint submissions (`fingerprint` match) return the existing result id instead of creating
-  a duplicate leaderboard entry, so repeatability checks still show the score while preventing leaderboard spam.
-  Someone who fabricates joint data can still cheat. Stopping that needs server-side video analysis.
+  Duplicate deliveries (matched by file/pose `fingerprint` or matching current-week score within ±1 and all
+  4 biomechanical metrics within ±2° / ±0.03 torso lengths to absorb MediaPipe GPU float jitter) return the
+  existing result id with a duplicate banner instead of creating a new leaderboard entry. That preserves
+  repeatability checks while blocking leaderboard spam. Someone who fabricates joint data can still cheat;
+  stopping that needs server-side video analysis.
 - Name and city are asked before bowling.
 - A week runs Monday to Sunday, India time.
 - The preview image repeats three token colours, because image generation cannot read CSS variables.
