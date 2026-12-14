@@ -1,6 +1,6 @@
 # Evaluation
 
-Not run yet. Test at least 15 real clips on the live URL and record what really happened.
+https://bowl-with-bumrah.vercel.app. Test at least 15 real clips on the live URL and record what really happened.
 
 | # | Clip | Expected | Got | Notes |
 |---|---|---|---|---|
