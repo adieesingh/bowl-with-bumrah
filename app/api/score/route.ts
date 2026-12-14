@@ -49,11 +49,14 @@ export async function POST(req: Request) {
   const id = randomBytes(12).toString("base64url");
   const fingerprint = createHash("sha256").update(JSON.stringify(body.clip.frames)).digest("hex");
   try {
-    const saved = await saveResult({
+    const outcome = await saveResult({
       id, name, city, fingerprint, score: scored.score, parts: scored.parts, tip: scored.tip,
       createdAt: new Date().toISOString(),
     });
-    if (!saved) return say("You've already sent us this ball. Bowl a new one.", 409);
+    if (!outcome.saved) {
+      if (outcome.id) return Response.json({ id: outcome.id });
+      return say("You've already sent us this ball. Bowl a new one.", 409);
+    }
   } catch (e) {
     console.error(e);
     return say("We couldn't save your score. Try again.", 500);

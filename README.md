@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bowl Like Bumrah
 
-## Getting Started
+Browser-first fast bowling action analyzer built with Next.js, TypeScript, MediaPipe Pose Landmarker, Prisma, and PostgreSQL. Videos stay on the user's phone; only 33 body landmarks per frame are sent to the server for deterministic scoring and leaderboard persistence.
 
-First, run the development server:
+## Run locally (under 10 minutes)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. **Install dependencies** (Node.js >= 20.9, `pnpm`):
+   ```bash
+   pnpm install
+   ```
+2. **Set environment variables**:
+   ```bash
+   cp .env.example .env
+   ```
+   - `DATABASE_URL` — PostgreSQL connection string (optional for local dev; if omitted or unreachable locally, `lib/store.ts` falls back to in-memory storage). Required in Vercel production.
+   - `NEXT_PUBLIC_SITE_URL` — Base URL for OpenGraph metadata (e.g., `http://localhost:3000` locally, or your Vercel URL in production).
+3. **Run database migrations** (if using PostgreSQL):
+   ```bash
+   pnpm prisma:migrate
+   ```
+4. **Start the dev server**:
+   ```bash
+   pnpm dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
+5. **Run scoring unit tests & typecheck**:
+   ```bash
+   pnpm test
+   pnpm exec tsc --noEmit
+   ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Production (`VERCEL`) | PostgreSQL connection string for Prisma (`results` table). |
+| `NEXT_PUBLIC_SITE_URL` | Recommended | Base URL for metadata and `/r/[id]/opengraph-image` previews. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## What's unfinished
 
-## Learn More
+- **Real-clip benchmark run (`EVAL.md`)**: `EVAL.md` still needs all 15+ real clips run on the live Vercel URL (on an Android phone) with actual `Got` scores and failure notes filled in.
+- **Target threshold tuning (`SCORING.md`)**: Hand-tuned thresholds in `lib/scoring.ts` should be validated/tuned against real fast-bowling and edge-case clips during the live evaluation pass.
 
-To learn more about Next.js, take a look at the following resources:
+## Hours spent
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- ~12–15 hours *(update with your exact logged hours before final submission)*.

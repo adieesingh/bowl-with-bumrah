@@ -36,13 +36,6 @@ const steps = [
   },
 ];
 
-const scoringParts = [
-  { pts: "30", label: "Braced front knee", target: "170° or straighter at release", detail: "Locks your front leg into the pitch so momentum drives the ball forward." },
-  { pts: "25", label: "Straight-up arm", target: "Within 10° of vertical", detail: "High release over the top, close to your ear—just like Bumrah's sling." },
-  { pts: "20", label: "Body lean", target: "10°–35° forward lean", detail: "Chest driving toward the batsman over your braced front leg at release." },
-  { pts: "25", label: "Late, far release", target: "0.2–1.0 torso lengths ahead", detail: "Holding the ball slightly longer and releasing out in front of your front foot." },
-];
-
 export default function Home() {
   return (
     <>
@@ -76,28 +69,6 @@ export default function Home() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="stack anim-rise anim-delay-2" aria-labelledby="scoring-heading">
-        <div className="split">
-          <div className="stack-sm">
-            <h2 id="scoring-heading">How we score your action</h2>
-            <p className="muted">We track 33 body landmarks at 20 FPS, detect peak release, and score 4 pace benchmarks (mirrored fairly for left-arm bowlers).</p>
-          </div>
-          <span className="tier-pill tabular">100 pts total</span>
-        </div>
-        <div className="grid-2">
-          {scoringParts.map((m) => (
-            <div className="card part-card scoring-card" key={m.label}>
-              <div className="split">
-                <h3>{m.label}</h3>
-                <span className="metric-pts tabular">{m.pts} pts</span>
-              </div>
-              <p className="metric-target">{m.target}</p>
-              <p className="muted">{m.detail}</p>
-            </div>
-          ))}
-        </div>
       </section>
     </>
   );

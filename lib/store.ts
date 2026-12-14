@@ -69,12 +69,15 @@ const fromDb = (r: {
   createdAt: r.createdAt.toISOString(),
 });
 
-/** Returns false if this exact movement was already submitted. */
-export async function saveResult(r: Row): Promise<boolean> {
-  const saveLocal = () => {
-    if (memory.some((m) => m.fingerprint === r.fingerprint)) return false;
+export type SaveOutcome = { saved: true; id: string } | { saved: false; id: string | null };
+
+/** Returns `{ saved: false, id }` if this exact movement was already submitted. */
+export async function saveResult(r: Row): Promise<SaveOutcome> {
+  const saveLocal = (): SaveOutcome => {
+    const existing = memory.find((m) => m.fingerprint === r.fingerprint);
+    if (existing) return { saved: false, id: existing.id };
     memory.push(r);
-    return true;
+    return { saved: true, id: r.id };
   };
   const s = db();
   if (!s) return saveLocal();
@@ -92,9 +95,15 @@ export async function saveResult(r: Row): Promise<boolean> {
         createdAt: new Date(r.createdAt),
       },
     });
-    return true;
+    return { saved: true, id: r.id };
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return false;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const existing = await s.result.findUnique({
+        where: { fingerprint: r.fingerprint },
+        select: { id: true },
+      });
+      return { saved: false, id: existing?.id ?? null };
+    }
     if (fallbackMemory(error)) return saveLocal();
     throw error;
   }

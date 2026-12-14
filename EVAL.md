@@ -18,5 +18,5 @@ Not run yet. Test at least 15 real clips on the live URL and record what really 
 | 12 | Tennis serve | rejected | | |
 | 13 | Front-on bowling | rejected or poor | | |
 | 14 | Feet out of frame | rejected | | |
-| 15 | Same clip as 1, run again | within 1 point (duplicate refused by server) | | |
+| 15 | Same clip as 1, run again | within 1 point (returns existing result id without duplicate leaderboard entry) | | |
 | 16 | Raat mein side-on bowling, 4 sec, release pe haath blur | score | rejected: "not a bowling action" | Good action galat reject hua. Fix ke baad: (result likho) | 
