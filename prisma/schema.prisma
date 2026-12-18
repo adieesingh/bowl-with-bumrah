@@ -1,0 +1,21 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Result {
+  id          String   @id
+  name        String
+  city        String
+  score       Int
+  breakdown   Json
+  tip         String
+  fingerprint String   @unique
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt, score])
+  @@map("results")
+}

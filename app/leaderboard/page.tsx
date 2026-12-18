@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { topTen } from "@/lib/store";
+
+export const metadata: Metadata = { title: "Leaderboard | Bowl Like Bumrah" };
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const rows = await topTen();
+  return (
+    <section className="stack-lg anim-rise">
+      <div className="split">
+        <div className="stack-sm">
+          <span className="kicker">Weekly standings</span>
+          <h1>This week&apos;s top 10</h1>
+          <p className="muted">Resets every Monday at 00:00 IST.</p>
+        </div>
+        <Link className="btn btn-primary" href="/bowl">Bowl now</Link>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="card card-lg stack card-start">
+          <h2>No balls bowled yet this week</h2>
+          <p className="muted">Be the first on this week&apos;s board by recording or uploading a side-on delivery.</p>
+          <Link className="btn btn-secondary" href="/bowl">Bowl now</Link>
+        </div>
+      ) : (
+        <ol className="list">
+          {rows.map((r, i) => (
+            <li className={`card rank-row${i < 3 ? ` is-top-${i + 1}` : ""}`} key={r.id}>
+              <span className="rank-num">#{String(i + 1).padStart(2, "0")}</span>
+              <div className="rank-meta">
+                <div className="row">
+                  <strong>{r.name}</strong>
+                  <span className="muted">· {r.city}</span>
+                </div>
+                <div className="rank-bar" aria-hidden="true">
+                  <div className="rank-bar-fill" style={{ width: `${Math.max(0, Math.min(100, r.score))}%` }} />
+                </div>
+              </div>
+              <span className="rank-score">{r.score}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

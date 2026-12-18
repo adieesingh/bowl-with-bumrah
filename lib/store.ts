@@ -1,0 +1,134 @@
+import "server-only";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Prisma, PrismaClient } from "@prisma/client";
+import type { Result } from "./types";
+
+const KEEP_DAYS = 30;
+const DAY = 86_400_000;
+
+const databaseUrl = process.env.DATABASE_URL;
+type PrismaGlobal = typeof globalThis & { __prisma?: PrismaClient };
+const globalWithPrisma = globalThis as PrismaGlobal;
+
+const prisma = databaseUrl
+  ? (globalWithPrisma.__prisma ??= new PrismaClient({
+      adapter: new PrismaPg({ connectionString: databaseUrl }),
+    }))
+  : null;
+
+// Local development without a database: results live in memory until restart.
+type Row = Result & { fingerprint: string };
+const memory: Row[] = ((globalThis as { __rows?: Row[] }).__rows ??= []);
+
+function db() {
+  if (!prisma && process.env.VERCEL) throw new Error("DATABASE_URL is missing");
+  return prisma;
+}
+
+let warnedFallback = false;
+function isUnreachable(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P1001" || error.code === "P1002")) {
+    return true;
+  }
+  return /DatabaseNotReachable|Can't reach database server|ENOTFOUND|ECONNREFUSED/i.test(error.message);
+}
+
+function fallbackMemory(error: unknown): boolean {
+  if (process.env.VERCEL || !isUnreachable(error)) return false;
+  if (!warnedFallback) {
+    warnedFallback = true;
+    console.warn("[store] Database unreachable in local dev; falling back to in-memory storage.");
+  }
+  return true;
+}
+
+/** Monday 00:00 IST of the current week. */
+export function weekStart(now = Date.now()) {
+  const ist = new Date(now + 5.5 * 3_600_000);
+  const monday = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() - ((ist.getUTCDay() + 6) % 7));
+  return new Date(monday - 5.5 * 3_600_000).toISOString();
+}
+
+const cutoff = () => new Date(Date.now() - KEEP_DAYS * DAY).toISOString();
+const fromDb = (r: {
+  id: string;
+  name: string;
+  city: string;
+  score: number;
+  breakdown: Prisma.JsonValue;
+  tip: string;
+  createdAt: Date;
+}): Result => ({
+  id: r.id,
+  name: r.name,
+  city: r.city,
+  score: r.score,
+  parts: r.breakdown as Result["parts"],
+  tip: r.tip,
+  createdAt: r.createdAt.toISOString(),
+});
+
+/** Returns false if this exact movement was already submitted. */
+export async function saveResult(r: Row): Promise<boolean> {
+  const saveLocal = () => {
+    if (memory.some((m) => m.fingerprint === r.fingerprint)) return false;
+    memory.push(r);
+    return true;
+  };
+  const s = db();
+  if (!s) return saveLocal();
+  try {
+    await s.result.deleteMany({ where: { createdAt: { lt: new Date(cutoff()) } } });
+    await s.result.create({
+      data: {
+        id: r.id,
+        name: r.name,
+        city: r.city,
+        score: r.score,
+        breakdown: r.parts,
+        tip: r.tip,
+        fingerprint: r.fingerprint,
+        createdAt: new Date(r.createdAt),
+      },
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return false;
+    if (fallbackMemory(error)) return saveLocal();
+    throw error;
+  }
+}
+
+export async function getResult(id: string): Promise<Result | null> {
+  const getLocal = () => memory.find((m) => m.id === id && m.createdAt > cutoff()) ?? null;
+  const s = db();
+  if (!s) return getLocal();
+  try {
+    const data = await s.result.findFirst({
+      where: { id, createdAt: { gt: new Date(cutoff()) } },
+    });
+    return data ? fromDb(data) : null;
+  } catch (error) {
+    if (fallbackMemory(error)) return getLocal();
+    throw error;
+  }
+}
+
+export async function topTen(): Promise<Result[]> {
+  const topLocal = () =>
+    memory.filter((m) => m.createdAt >= weekStart()).sort((a, b) => b.score - a.score).slice(0, 10);
+  const s = db();
+  if (!s) return topLocal();
+  try {
+    const data = await s.result.findMany({
+      where: { createdAt: { gte: new Date(weekStart()) } },
+      orderBy: [{ score: "desc" }, { createdAt: "asc" }],
+      take: 10,
+    });
+    return data.map(fromDb);
+  } catch (error) {
+    if (fallbackMemory(error)) return topLocal();
+    throw error;
+  }
+}

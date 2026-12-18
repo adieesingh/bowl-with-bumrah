@@ -1,0 +1,44 @@
+:root {
+  --color-bg: #061028;
+  --color-surface: #0d1b3e;
+  --color-surface-elevated: #142754;
+  --color-text: #f4f7ff;
+  --color-muted: #b2c3e6;
+  --color-primary: #2ce69b;
+  --color-on-primary: #051c14;
+  --color-secondary-accent: #38bdf8;
+  --color-accent: #ff5c6c;
+  --color-success: #2ce69b;
+  --color-danger: #ff8a80;
+  --color-line: #233c73;
+  --color-line-strong: #3759a3;
+
+  /* Stadium floodlight & outfield glows (no yellow) */
+  --glow-royal: rgb(37 99 235 / 0.42);
+  --glow-sky: rgb(56 189 248 / 0.24);
+  --glow-turf: rgb(44 230 155 / 0.18);
+
+  --font-display: "Anton", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --size-xs: 0.75rem;
+  --size-sm: 0.875rem;
+  --size-md: 1rem;
+  --size-lg: 1.375rem;
+  --size-xl: clamp(2.25rem, 5vw, 3.35rem);
+  --size-score: clamp(4.5rem, 12vw, 6.5rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 56px;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 12px 32px rgb(3 9 26 / 0.52);
+  --tap: 48px;
+  --border: 2px;
+  --hairline: 1px;
+  --content: 920px;
+}
