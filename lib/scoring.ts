@@ -89,12 +89,20 @@ export function scoreClip(clip: Clip): Scored {
   const late = median(approach.filter((f) => at.t - f.t <= 0.5).map(size));
   if (late / early < 1.06) return fail("We didn't see you run toward the camera. Start a few steps back and run in.");
 
+  // Use the bowler's torso size near release (not the smaller run-up median from far away)
+  // so sideways offsets are not inflated when the bowler runs toward the camera.
+  const releaseWindow = poses.filter((f) => f.t >= at.t - 0.5 && f.t <= at.t + 0.1);
+  const releaseTorso = Math.max(
+    torso,
+    releaseWindow.length ? quantile(releaseWindow.map(size), 0.75) : median(near.map(size)),
+  );
+
   // Median over the frames around release, so one jittery frame can't swing the score.
   const armTilt = median(
     near.map((f) => deg(Math.atan2(Math.abs(f.p[arm.wr].x - f.p[arm.sh].x), f.p[arm.sh].y - f.p[arm.wr].y))),
   );
-  const headOff = median(near.map((f) => Math.abs(f.p[NOSE].x - f.p[front.ank].x) / torso));
-  const footOff = median(near.map((f) => Math.abs(f.p[front.ank].x - f.p[front.hip].x) / torso));
+  const headOff = median(near.map((f) => Math.abs(f.p[NOSE].x - f.p[front.ank].x) / releaseTorso));
+  const footOff = median(near.map((f) => Math.abs(f.p[front.ank].x - f.p[front.hip].x) / releaseTorso));
   const bodyTilt = (f: (typeof poses)[number]) => {
     const s = mid(f.p[L.sh], f.p[R.sh]);
     const h = mid(f.p[L.hip], f.p[R.hip]);
@@ -105,7 +113,7 @@ export function scoreClip(clip: Clip): Scored {
   // after peak wrist, while the wrist is still above mid-torso) so an upright gather
   // before a sideways fall-away cannot hide the lean.
   const delivery = poses.filter(
-    (f) => f.t >= at.t && f.t <= at.t + 0.45 && f.p[arm.wr].y <= f.p[arm.sh].y + torso * 0.6,
+    (f) => f.t >= at.t && f.t <= at.t + 0.45 && f.p[arm.wr].y <= f.p[arm.sh].y + releaseTorso * 0.6,
   );
   const deliveryLean = delivery.length >= 3 ? quantile(delivery.map(bodyTilt), 0.75) : releaseLean;
   const lean = Math.max(releaseLean, deliveryLean);

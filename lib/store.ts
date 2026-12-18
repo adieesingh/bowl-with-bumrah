@@ -28,7 +28,14 @@ function db() {
 let warnedFallback = false;
 function isUnreachable(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
-  if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P1001" || error.code === "P1002")) {
+  const code = (error as { code?: unknown }).code;
+  if (
+    code === "P1001" ||
+    code === "P1002" ||
+    code === "ECONNREFUSED" ||
+    code === "ENOTFOUND" ||
+    code === "ETIMEDOUT"
+  ) {
     return true;
   }
   return /DatabaseNotReachable|Can't reach database server|ENOTFOUND|ECONNREFUSED/i.test(error.message);

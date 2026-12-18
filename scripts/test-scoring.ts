@@ -20,6 +20,7 @@ type ClipOpts = {
   deliveryLean?: number; // px, sideways lean that happens right after peak wrist
   armDropAfterRelease?: boolean; // wrist swings down after frame 30 (like a real delivery)
   lateTwistAfterDrop?: number; // px, sideways lean only after arm has dropped below mid-torso
+  startScale?: number; // starting scale during run-up (smaller = runs in from farther back)
 };
 
 // Synthetic stick figure facing the camera: runs toward it (gets bigger), arm swings over the top,
@@ -29,7 +30,7 @@ function makeClip(opts: ClipOpts = {}): Clip {
     left = false, still = false, elbowBend = 0, maxLiftDeg = 180, armAlwaysUp = false,
     brightness = 120, people = 1, ankleVis = 1, farScale = 1, noPose = false,
     sideOn = false, headOff = 0, footOff = 0, lean = 0, deliveryLean = 0,
-    armDropAfterRelease = false, lateTwistAfterDrop = 0,
+    armDropAfterRelease = false, lateTwistAfterDrop = 0, startScale = 0.6,
   } = opts;
 
   const frames: Frame[] = Array.from({ length: 40 }, (_, i) => {
@@ -39,7 +40,7 @@ function makeClip(opts: ClipOpts = {}): Clip {
     const set = (k: number, x: number, y: number, v = 1) => (p[k] = { x: x / 1000, y: y / 1000, v });
 
     const progress = Math.min(i, 30) / 30;
-    const sc = (still ? 1 : 0.6 + 0.4 * progress) * farScale; // bigger as the bowler nears the camera
+    const sc = (still ? 1 : startScale + (1 - startScale) * progress) * farScale; // bigger as the bowler nears the camera
     const cx = 500;
     const hipY = 560;
     const shY = hipY - 180 * sc;
@@ -105,6 +106,7 @@ const scenarios: Array<{ name: string; clip: Clip }> = [
   { name: "17. Arm already up (no upswing)", clip: makeClip({ armAlwaysUp: true }) },
   { name: "18. Upright peak then falls away on delivery", clip: makeClip({ deliveryLean: 100, armDropAfterRelease: true }) },
   { name: "19. Good action with late follow-through twist", clip: makeClip({ armDropAfterRelease: true, lateTwistAfterDrop: 120 }) },
+  { name: "20. Long run-up from far away (scale growth)", clip: makeClip({ startScale: 0.35, headOff: 30 }) },
 ];
 
 const results = new Map<string, ReturnType<typeof scoreClip>>();
@@ -144,6 +146,10 @@ const lateLean = lateTwist.ok ? lateTwist.parts.find((p) => p.key === "lean") : 
 assert(lateTwist.ok && lateLean?.points === 25, "late twist after the arm drops must not reduce lean score");
 const earlyDrop = results.get("18. Upright peak then falls away on delivery")!;
 assert(earlyDrop.ok && earlyDrop.score < lateTwist.score, "falling away during delivery must score lower than late twist");
+
+const longRun = results.get("20. Long run-up from far away (scale growth)")!;
+const longRunHead = longRun.ok ? longRun.parts.find((p) => p.key === "head") : null;
+assert(longRun.ok && longRunHead && longRunHead.points >= 20, "long run-up scale growth must not inflate head offset");
 
 for (const rejected of [
   "7. Batting-like (arms stay below nose)",

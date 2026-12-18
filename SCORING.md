@@ -29,7 +29,9 @@ before release must be at least 6% bigger than in the first frames of the 1.5 se
 
 Body tilt checks both the 3 frames around peak wrist height and the delivery window (up to 0.45 s after
 peak wrist while the bowling arm is still above mid-torso, using the 75th percentile to ignore single-frame
-jitter), so an upright gather followed by a sideways fall-away is still caught.
+jitter), so an upright gather followed by a sideways fall-away is still caught. Head and foot offsets are
+normalized by the torso length near release (not the smaller far-away run-up median), so bowlers who run
+in from farther back are not unfairly penalized.
 
 Knee bend and forward trunk lean are NOT scored any more: from the front they point at the camera, so a
 2D pose cannot measure them. These targets are hand-picked coaching benchmarks, not numbers fitted to
