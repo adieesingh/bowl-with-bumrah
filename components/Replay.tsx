@@ -121,7 +121,7 @@ export function Replay({ id }: { id: string }) {
           Skeleton: {showSkeleton ? "On" : "Off"}
         </button>
       </div>
-      <div className="stage">
+      <div className="stage stage-replay">
         <video ref={video} src={data.url} controls autoPlay loop muted playsInline />
         <canvas ref={canvas} />
       </div>

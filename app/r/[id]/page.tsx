@@ -2,19 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Replay } from "@/components/Replay";
+import { ScoreParts } from "@/components/ScoreParts";
 import { Share } from "@/components/Share";
 import { getResult } from "@/lib/store";
 
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ duplicate?: string }>;
-};
-
-const TARGETS: Record<string, string> = {
-  arm: "Full marks: bowling arm within 10° of vertical",
-  head: "Full marks: head within 0.45 torso lengths of the front foot",
-  foot: "Full marks: front foot within 0.3 torso lengths of its hip",
-  lean: "Full marks: body within 20° of vertical",
 };
 
 function tierLabel(score: number) {
@@ -83,25 +77,7 @@ export default async function Page({ params, searchParams }: Props) {
           <h2 id="breakdown-heading">How your score was calculated</h2>
           <p className="muted">Measured across 3 frames around peak wrist release and compared against fast-bowling benchmarks.</p>
         </div>
-        <ul className="list grid-2">
-          {r.parts.map((p) => {
-            const pct = Math.round((p.points / p.max) * 100);
-            const barTone = pct >= 80 ? " is-high" : pct < 50 ? " is-low" : "";
-            return (
-              <li className="card part-card" key={p.key}>
-                <div className="split">
-                  <h3>{p.label}</h3>
-                  <span className="tabular"><strong>{p.points}</strong><span className="muted">/{p.max}</span></span>
-                </div>
-                <div className="part-bar" aria-hidden="true">
-                  <div className={`part-bar-fill${barTone}`} style={{ width: `${pct}%` }} />
-                </div>
-                <p className="metric-target">{p.measured}</p>
-                {TARGETS[p.key] && <p className="muted">{TARGETS[p.key]}</p>}
-              </li>
-            );
-          })}
-        </ul>
+        <ScoreParts parts={r.parts} />
       </section>
 
       <section className="card coach-card stack">

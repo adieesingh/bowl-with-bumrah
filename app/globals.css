@@ -63,7 +63,9 @@ img, video, canvas, svg { max-width: 100%; display: block; }
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 64px;
+  min-height: 48px;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
 .brand {
@@ -555,6 +557,17 @@ main.wrap {
 .stage video, .stage canvas { display: block; width: 100%; }
 .stage video.is-mirrored { transform: scaleX(-1); }
 .stage canvas { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+.stage-replay {
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 100%;
+}
+.stage-replay video {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 70vh;
+}
 
 .zoom-bar {
   display: flex;
@@ -670,11 +683,44 @@ main.wrap {
   gap: var(--space-3);
   justify-items: center;
   text-align: center;
-  padding: var(--space-5) var(--space-4);
+  padding: var(--space-4) var(--space-3);
   background:
     radial-gradient(420px 220px at 50% 0%, rgb(44 230 155 / 0.16), transparent 70%),
     radial-gradient(520px 260px at 80% 10%, rgb(56 189 248 / 0.12), transparent 72%),
     var(--color-surface);
+}
+@media (min-width: 720px) {
+  .score-panel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-areas:
+      "kicker  ring"
+      "title   ring"
+      "tier    ring"
+      "actions ring";
+    justify-items: start;
+    align-items: center;
+    text-align: left;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    background:
+      radial-gradient(360px 240px at 84% 50%, rgb(44 230 155 / 0.16), transparent 72%),
+      radial-gradient(520px 260px at 18% 0%, rgb(56 189 248 / 0.12), transparent 72%),
+      var(--color-surface);
+  }
+  .score-panel > .kicker { grid-area: kicker; align-self: end; }
+  .score-panel > h1 { grid-area: title; }
+  .score-panel > .tier-pill { grid-area: tier; }
+  .score-panel > .row {
+    grid-area: actions;
+    justify-content: flex-start;
+    align-self: start;
+    margin-top: var(--space-2);
+  }
+  .score-panel > .score-ring-wrap {
+    grid-area: ring;
+    justify-self: center;
+  }
 }
 .score-ring-wrap {
   position: relative;
@@ -791,7 +837,12 @@ main.wrap {
 }
 
 /* Leaderboard */
-.rank-row {
+.rank-card {
+  display: grid;
+  gap: var(--space-2);
+}
+.rank-row,
+.rank-row-head {
   display: grid;
   grid-template-columns: 44px 1fr auto;
   align-items: center;
@@ -804,12 +855,16 @@ main.wrap {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+.rank-card.is-top-1,
 .rank-row.is-top-1 {
   border-color: rgb(44 230 155 / 0.45);
   background: linear-gradient(155deg, rgb(20 52 84 / 0.92), rgb(11 26 56 / 0.96));
 }
+.rank-card.is-top-1 .rank-num,
 .rank-row.is-top-1 .rank-num { color: var(--color-primary); }
+.rank-card.is-top-2 .rank-num,
 .rank-row.is-top-2 .rank-num { color: var(--color-secondary-accent); }
+.rank-card.is-top-3 .rank-num,
 .rank-row.is-top-3 .rank-num { color: #d8e4ff; }
 .rank-meta { display: grid; gap: 4px; }
 .rank-bar {
@@ -825,6 +880,7 @@ main.wrap {
   background: var(--color-secondary-accent);
   border-radius: 999px;
 }
+.rank-card.is-top-1 .rank-bar-fill,
 .rank-row.is-top-1 .rank-bar-fill { background: var(--color-primary); }
 .rank-score {
   font-family: var(--font-display);
@@ -832,7 +888,46 @@ main.wrap {
   color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
+.rank-card.is-top-1 .rank-score,
 .rank-row.is-top-1 .rank-score { color: var(--color-primary); }
+.rank-details {
+  border-top: var(--hairline) solid var(--color-line);
+  padding-top: var(--space-2);
+}
+.rank-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--color-muted);
+  font-size: var(--size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.rank-toggle::-webkit-details-marker { display: none; }
+.rank-toggle::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  margin-right: 2px;
+}
+.rank-details[open] > .rank-toggle::before { transform: rotate(45deg); }
+.rank-toggle:hover { color: var(--color-text); }
+.rank-details-body {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+.rank-details .part-card {
+  background: rgb(6 16 40 / 0.58);
+  box-shadow: none;
+}
 
 /* Styleguide helpers */
 .sg-swatch {

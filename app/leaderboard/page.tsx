@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ScoreParts } from "@/components/ScoreParts";
 import { topTen } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Leaderboard | Bowl Like Bumrah" };
@@ -27,18 +28,27 @@ export default async function Page() {
       ) : (
         <ol className="list">
           {rows.map((r, i) => (
-            <li className={`card rank-row${i < 3 ? ` is-top-${i + 1}` : ""}`} key={r.id}>
-              <span className="rank-num">#{String(i + 1).padStart(2, "0")}</span>
-              <div className="rank-meta">
-                <div className="row">
-                  <strong>{r.name}</strong>
-                  <span className="muted">· {r.city}</span>
+            <li className={`card rank-card${i < 3 ? ` is-top-${i + 1}` : ""}`} key={r.id}>
+              <div className="rank-row-head">
+                <span className="rank-num">#{String(i + 1).padStart(2, "0")}</span>
+                <div className="rank-meta">
+                  <div className="row">
+                    <strong>{r.name}</strong>
+                    <span className="muted">· {r.city}</span>
+                  </div>
+                  <div className="rank-bar" aria-hidden="true">
+                    <div className="rank-bar-fill" style={{ width: `${Math.max(0, Math.min(100, r.score))}%` }} />
+                  </div>
                 </div>
-                <div className="rank-bar" aria-hidden="true">
-                  <div className="rank-bar-fill" style={{ width: `${Math.max(0, Math.min(100, r.score))}%` }} />
-                </div>
+                <span className="rank-score">{r.score}</span>
               </div>
-              <span className="rank-score">{r.score}</span>
+              <details className="rank-details" open={i === 0}>
+                <summary className="rank-toggle">How this score was calculated</summary>
+                <div className="rank-details-body">
+                  <p className="muted">Measured across 3 frames around peak wrist release and compared against fast-bowling benchmarks.</p>
+                  <ScoreParts parts={r.parts} />
+                </div>
+              </details>
             </li>
           ))}
         </ol>
