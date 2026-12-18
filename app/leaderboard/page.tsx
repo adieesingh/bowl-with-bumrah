@@ -14,7 +14,7 @@ export default async function Page() {
         <div className="stack-sm">
           <span className="kicker">Weekly standings</span>
           <h1>This week&apos;s top 10</h1>
-          <p className="muted">Resets every Monday at 00:00 IST. <a href="/api/leaderboard">Data as JSON</a></p>
+          <p className="muted">Resets every Monday at 00:00 IST.</p>
         </div>
         <Link className="btn btn-primary" href="/bowl">Bowl now</Link>
       </div>
