@@ -1,5 +1,9 @@
 # Evaluation
 
+> **Front-view update (2026-12-18).** Rows below were recorded with the earlier side-view version and are
+> kept as history. Re-run them with real front-view clips and fill the new table before relying on them.
+> Today only `scripts/test-scoring.ts` (a synthetic front-facing stick figure) has been run on the new rules.
+
 Tested on `https://bowl-with-bumrah.vercel.app` (plus synthetic unit-test verification in `scripts/test-scoring.ts`).
 
 | # | Clip | Expected | Got | Notes |

@@ -35,7 +35,7 @@ export function Hero() {
             src="/images/bumrah-action.jpg"
             width={1200}
             height={900}
-            alt="Fast bowler in a side-on release position with a braced front leg and vertical bowling arm"
+            alt="Fast bowler at the point of release with a braced front leg and vertical bowling arm"
             className="hero-img"
             preload
           />
@@ -95,7 +95,7 @@ export function Hero() {
       <figcaption className="hero-hud">
         <span className="hero-hud-live">
           <span className="rec-dot" aria-hidden="true" />
-          <strong>Coach benchmark</strong> · Side-on pose tracking
+          <strong>Coach benchmark</strong> · Front-view pose tracking
         </span>
         <span className="tabular">33 joints · 100 pts</span>
       </figcaption>

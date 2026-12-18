@@ -86,7 +86,7 @@ export function Bowl() {
     setError("");
     try {
       setCamera(await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: "environment", width: { ideal: 720 }, height: { ideal: 1280 } },
         audio: false,
       }));
     } catch {
@@ -241,7 +241,7 @@ export function Bowl() {
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
               <strong>Upload a video</strong>
-              <span className="muted">Clips up to {MAX_SECONDS} seconds. Side-on works best.</span>
+              <span className="muted">Clips up to {MAX_SECONDS} seconds. Film from the front, in vertical mode.</span>
               <input
                 type="file"
                 accept="video/*"

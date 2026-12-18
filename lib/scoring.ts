@@ -44,6 +44,11 @@ export function scoreClip(clip: Clip): Scored {
   const torso = median(poses.map((f) => dist(mid(f.p[L.sh], f.p[R.sh]), mid(f.p[L.hip], f.p[R.hip]))));
   if (torso < height * 0.05) return fail("You're too far from the camera. Move it a bit closer.");
 
+  // This version reads the bowler from the FRONT. Seen side-on, the two shoulders almost overlap.
+  const shoulderWidth = median(poses.map((f) => Math.abs(f.p[L.sh].x - f.p[R.sh].x) / torso));
+  if (shoulderWidth < 0.35)
+    return fail("This looks like a side view. Film from the front, with the bowler running toward the camera.");
+
   // Release = the moment a wrist is highest above its own shoulder after swinging up from below.
   const hasUpswing = (i: number, side: typeof L) => {
     const atT = poses[i].t;
@@ -59,7 +64,7 @@ export function scoreClip(clip: Clip): Scored {
       if (f.p[side.wr].v > 0.25 && lift > best.lift && hasUpswing(i, side)) best = { i, lift, left };
     }
   });
-  const notBowling = "That doesn't look like a bowling action. Film side-on and bowl one ball, with your arm going right over the top.";
+  const notBowling = "That doesn't look like a bowling action. Film from the front and bowl one ball, with your arm going right over the top.";
   if (best.i < 0 && peakAny >= 0.5) {
     return fail("Start recording a second or two earlier so we see your run-up and arm swinging up into release.");
   }
@@ -72,42 +77,43 @@ export function scoreClip(clip: Clip): Scored {
   if (Math.min(...near.map((f) => f.p[arm.wr].y)) >= at.p[NOSE].y) return fail(notBowling);
   if (Math.max(...near.map((f) => angle(f.p[arm.sh], f.p[arm.el], f.p[arm.wr]))) < 115) return fail(notBowling);
 
-  // Run-up: the hips must travel before release. This also gives the bowling direction.
-  const hipX = (f: (typeof poses)[number]) => mid(f.p[L.hip], f.p[R.hip]).x;
-  const start = poses.find((f) => at.t - f.t <= 1.5) ?? poses[0];
-  const travel = (hipX(at) - hipX(start)) / torso;
-  if (Math.abs(travel) < 0.4) return fail("We didn't see a run-up. Start a few steps back and film from the side.");
-  const dir = Math.sign(travel);
+  // Run-up: seen from the front, the bowler gets bigger as they run toward the camera.
+  const approach = poses.filter((f) => f.t >= at.t - 1.5 && f.t <= at.t);
+  const size = (f: (typeof poses)[number]) => dist(mid(f.p[L.sh], f.p[R.sh]), mid(f.p[L.hip], f.p[R.hip]));
+  if (approach.length < 6) return fail("Start recording a second or two earlier so we see your run-up.");
+  const early = median(approach.slice(0, 3).map(size));
+  const late = median(approach.filter((f) => at.t - f.t <= 0.5).map(size));
+  if (late / early < 1.06) return fail("We didn't see you run toward the camera. Start a few steps back and run in.");
 
   // Median over the frames around release, so one jittery frame can't swing the score.
-  const knee = median(near.map((f) => angle(f.p[front.hip], f.p[front.knee], f.p[front.ank])));
   const armTilt = median(
     near.map((f) => deg(Math.atan2(Math.abs(f.p[arm.wr].x - f.p[arm.sh].x), f.p[arm.sh].y - f.p[arm.wr].y))),
   );
-  const trunk = median(
+  const headOff = median(near.map((f) => Math.abs(f.p[NOSE].x - f.p[front.ank].x) / torso));
+  const footOff = median(near.map((f) => Math.abs(f.p[front.ank].x - f.p[front.hip].x) / torso));
+  const lean = median(
     near.map((f) => {
       const s = mid(f.p[L.sh], f.p[R.sh]);
       const h = mid(f.p[L.hip], f.p[R.hip]);
-      return deg(Math.atan2((s.x - h.x) * dir, h.y - s.y));
+      return deg(Math.atan2(Math.abs(s.x - h.x), h.y - s.y));
     }),
   );
-  const reach = median(near.map((f) => ((f.p[arm.wr].x - f.p[front.ank].x) * dir) / torso));
 
   const part = (key: string, label: string, measured: string, quality: number, max: number): Part => ({
     key, label, measured, points: Math.round(quality * max), max,
   });
   const parts = [
-    part("knee", "Braced front knee", `front knee at release: ${Math.round(knee)}°`, clamp((knee - 120) / 50), 30),
-    part("arm", "Straight-up arm", `bowling arm from vertical: ${Math.round(armTilt)}°`, band(armTilt, 0, 10, 45), 25),
-    part("trunk", "Body lean", `trunk lean at release: ${Math.round(trunk)}°`, band(trunk, 10, 35, 30), 20),
-    part("reach", "Late, far release", `hand ahead of front foot: ${reach.toFixed(2)} torso lengths`, band(reach, 0.2, 1, 0.8), 25),
+    part("arm", "Straight-up arm", `bowling arm from vertical: ${Math.round(armTilt)}°`, band(armTilt, 0, 10, 45), 30),
+    part("head", "Head over front foot", `head offset from front foot: ${headOff.toFixed(2)} torso lengths`, band(headOff, 0, 0.45, 0.8), 25),
+    part("foot", "Front foot in line", `front foot offset from its hip: ${footOff.toFixed(2)} torso lengths`, band(footOff, 0, 0.3, 0.6), 20),
+    part("lean", "Tall, balanced body", `body tilt from vertical: ${Math.round(lean)}°`, band(lean, 0, 20, 30), 25),
   ];
 
   const tips: Record<string, string> = {
-    knee: "Land with a firm front leg. Try not to let that knee fold as you let go.",
     arm: "Bring your arm straight over the top, close to your ear.",
-    trunk: "Lean your chest forward over the front leg as you release.",
-    reach: "Hold the ball a fraction longer and release it out in front of your front foot.",
+    head: "Keep your head still and over your front foot as you let go.",
+    foot: "Land your front foot in line with your hip, pointing at the target.",
+    lean: "Stay tall. Don't fall away to the side as you release.",
   };
   const weakest = parts.reduce((a, b) => (b.max - b.points > a.max - a.points ? b : a));
 

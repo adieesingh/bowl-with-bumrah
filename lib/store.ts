@@ -85,7 +85,7 @@ function sameDelivery(a: Result, b: Pick<Result, "score" | "parts">): boolean {
     const n1 = metricNum(other.measured);
     const n2 = metricNum(part.measured);
     if (n1 === null || n2 === null) return false;
-    const tol = part.key === "reach" ? 0.03 : 2;
+    const tol = part.key === "head" || part.key === "foot" ? 0.03 : 2; // torso lengths vs degrees
     if (Math.abs(n1 - n2) > tol) return false;
   }
   return true;
@@ -170,6 +170,25 @@ export async function topTen(): Promise<Result[]> {
     return data.map(fromDb);
   } catch (error) {
     if (fallbackMemory(error)) return topLocal();
+    throw error;
+  }
+}
+
+/** Every result still kept (last 30 days), newest first. For reviewers only; never shown publicly. */
+export async function allResults(): Promise<Result[]> {
+  const allLocal = () =>
+    memory.filter((m) => m.createdAt > cutoff()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 500);
+  const s = db();
+  if (!s) return allLocal();
+  try {
+    const data = await s.result.findMany({
+      where: { createdAt: { gt: new Date(cutoff()) } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    });
+    return data.map(fromDb);
+  } catch (error) {
+    if (fallbackMemory(error)) return allLocal();
     throw error;
   }
 }

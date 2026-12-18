@@ -11,10 +11,10 @@ type Props = {
 };
 
 const TARGETS: Record<string, string> = {
-  knee: "Full marks: 170°+ straight front leg at release",
   arm: "Full marks: bowling arm within 10° of vertical",
-  trunk: "Full marks: 10°–35° forward body lean",
-  reach: "Full marks: wrist 0.2–1.0 torso lengths ahead of front foot",
+  head: "Full marks: head within 0.45 torso lengths of the front foot",
+  foot: "Full marks: front foot within 0.3 torso lengths of its hip",
+  lean: "Full marks: body within 20° of vertical",
 };
 
 function tierLabel(score: number) {

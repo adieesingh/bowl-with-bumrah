@@ -13,6 +13,7 @@ Browser-first fast bowling action analyzer built with Next.js, TypeScript, Media
    cp .env.example .env
    ```
    - `DATABASE_URL` — PostgreSQL connection string (optional for local dev; if omitted or unreachable locally, `lib/store.ts` falls back to in-memory storage). Required in Vercel production.
+   - `REVIEW_KEY` — optional long random string. Reviewers open `/api/leaderboard?key=<REVIEW_KEY>` for every result with its breakdown.
    - `NEXT_PUBLIC_SITE_URL` — Base URL for OpenGraph metadata (e.g., `http://localhost:3000` locally, or your Vercel URL in production).
 3. **Run database migrations** (if using PostgreSQL):
    ```bash

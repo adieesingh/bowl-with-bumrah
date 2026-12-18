@@ -26,3 +26,12 @@ and the brief says extra pages and features count against you.
 - A week runs Monday to Sunday, India time.
 - The preview image repeats three token colours, because image generation cannot read CSS variables.
 - The homepage hero (`public/images/bumrah-action.jpg`) uses an original generated artwork of a generic fast bowler (not a photo of Jasprit Bumrah or L&T Finance campaign asset), replacing the earlier stick-figure SVG while keeping the pose skeleton overlay on `/r/[id]` replay as required by the brief.
+
+## Update 2026-12-18: reviewer feedback (Ecultify)
+- Switched the analysis from side view to FRONT view, as asked. Camera is vertical, in front of the bowler,
+  and the bowler runs toward it. The four scored parts changed (see SCORING.md).
+- Added `/api/leaderboard` (public: this week's top 10) and `/api/leaderboard?key=REVIEW_KEY` (reviewers:
+  every kept result with breakdown and result link). The key is an env var shared privately.
+- The leaderboard has no seed or dummy data anywhere in the code. Every row is created by `/api/score`.
+- Results saved before this change were scored with the side-view rules, so they are not comparable
+  with front-view scores.
