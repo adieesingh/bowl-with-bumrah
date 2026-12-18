@@ -16,6 +16,10 @@ const angle = (a: P, b: P, c: P) => {
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0;
+const quantile = (a: number[], q: number) => {
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.floor((s.length - 1) * q))] ?? 0;
+};
 /** 1 inside [lo, hi], falling to 0 at `fade` units outside it. */
 const band = (v: number, lo: number, hi: number, fade: number) =>
   clamp(v < lo ? 1 - (lo - v) / fade : v > hi ? 1 - (v - hi) / fade : 1);
@@ -91,22 +95,29 @@ export function scoreClip(clip: Clip): Scored {
   );
   const headOff = median(near.map((f) => Math.abs(f.p[NOSE].x - f.p[front.ank].x) / torso));
   const footOff = median(near.map((f) => Math.abs(f.p[front.ank].x - f.p[front.hip].x) / torso));
-  const lean = median(
-    near.map((f) => {
-      const s = mid(f.p[L.sh], f.p[R.sh]);
-      const h = mid(f.p[L.hip], f.p[R.hip]);
-      return deg(Math.atan2(Math.abs(s.x - h.x), h.y - s.y));
-    }),
+  const bodyTilt = (f: (typeof poses)[number]) => {
+    const s = mid(f.p[L.sh], f.p[R.sh]);
+    const h = mid(f.p[L.hip], f.p[R.hip]);
+    return deg(Math.atan2(Math.abs(s.x - h.x), Math.max(1e-3, h.y - s.y)));
+  };
+  const releaseLean = median(near.map(bodyTilt));
+  // Also check body balance as the bowling arm comes down through delivery (up to 0.45s
+  // after peak wrist, while the wrist is still above mid-torso) so an upright gather
+  // before a sideways fall-away cannot hide the lean.
+  const delivery = poses.filter(
+    (f) => f.t >= at.t && f.t <= at.t + 0.45 && f.p[arm.wr].y <= f.p[arm.sh].y + torso * 0.6,
   );
+  const deliveryLean = delivery.length >= 3 ? quantile(delivery.map(bodyTilt), 0.75) : releaseLean;
+  const lean = Math.max(releaseLean, deliveryLean);
 
   const part = (key: string, label: string, measured: string, quality: number, max: number): Part => ({
     key, label, measured, points: Math.round(quality * max), max,
   });
   const parts = [
-    part("arm", "Straight-up arm", `bowling arm from vertical: ${Math.round(armTilt)}°`, band(armTilt, 0, 10, 45), 30),
-    part("head", "Head over front foot", `head offset from front foot: ${headOff.toFixed(2)} torso lengths`, band(headOff, 0, 0.45, 0.8), 25),
-    part("foot", "Front foot in line", `front foot offset from its hip: ${footOff.toFixed(2)} torso lengths`, band(footOff, 0, 0.3, 0.6), 20),
-    part("lean", "Tall, balanced body", `body tilt from vertical: ${Math.round(lean)}°`, band(lean, 0, 20, 30), 25),
+    part("arm", "Straight-up arm", `bowling arm from vertical: ${Math.round(armTilt)}°`, band(armTilt, 0, 5, 45), 30),
+    part("head", "Head over front foot", `head offset from front foot: ${headOff.toFixed(2)} torso lengths`, band(headOff, 0, 0.3, 0.8), 25),
+    part("foot", "Front foot in line", `front foot offset from its hip: ${footOff.toFixed(2)} torso lengths`, band(footOff, 0, 0.2, 0.6), 20),
+    part("lean", "Tall, balanced body", `body tilt from vertical: ${Math.round(lean)}°`, band(lean, 0, 8, 32), 25),
   ];
 
   const tips: Record<string, string> = {
@@ -116,12 +127,16 @@ export function scoreClip(clip: Clip): Scored {
     lean: "Stay tall. Don't fall away to the side as you release.",
   };
   const weakest = parts.reduce((a, b) => (b.max - b.points > a.max - a.points ? b : a));
+  const tip =
+    weakest.max - weakest.points === 0
+      ? "Great alignment across all four checks — keep repeating this shape."
+      : tips[weakest.key];
 
   return {
     ok: true,
     score: parts.reduce((n, p) => n + p.points, 0),
     parts,
-    tip: tips[weakest.key],
+    tip,
     leftArm: best.left,
     releaseT: at.t,
   };

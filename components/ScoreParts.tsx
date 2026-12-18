@@ -1,10 +1,10 @@
 import type { Part } from "@/lib/types";
 
 const TARGETS: Record<string, string> = {
-  arm: "Full marks: bowling arm within 10° of vertical",
-  head: "Full marks: head within 0.45 torso lengths of the front foot",
-  foot: "Full marks: front foot within 0.3 torso lengths of its hip",
-  lean: "Full marks: body within 20° of vertical",
+  arm: "Full marks: bowling arm within 5° of vertical",
+  head: "Full marks: head within 0.3 torso lengths of the front foot",
+  foot: "Full marks: front foot within 0.2 torso lengths of its hip",
+  lean: "Full marks: body within 8° of vertical",
 };
 
 export function ScoreParts({ parts }: { parts: Part[] }) {

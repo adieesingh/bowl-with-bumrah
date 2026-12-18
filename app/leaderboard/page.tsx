@@ -45,7 +45,7 @@ export default async function Page() {
               <details className="rank-details" open={i === 0}>
                 <summary className="rank-toggle">How this score was calculated</summary>
                 <div className="rank-details-body">
-                  <p className="muted">Measured across 3 frames around peak wrist release and compared against fast-bowling benchmarks.</p>
+                  <p className="muted">Measured around peak wrist release and through delivery, compared against fast-bowling benchmarks.</p>
                   <ScoreParts parts={r.parts} />
                 </div>
               </details>

@@ -17,6 +17,9 @@ type ClipOpts = {
   headOff?: number; // px, head pushed sideways
   footOff?: number; // px, front foot placed sideways
   lean?: number; // px, shoulders pushed sideways over the hips
+  deliveryLean?: number; // px, sideways lean that happens right after peak wrist
+  armDropAfterRelease?: boolean; // wrist swings down after frame 30 (like a real delivery)
+  lateTwistAfterDrop?: number; // px, sideways lean only after arm has dropped below mid-torso
 };
 
 // Synthetic stick figure facing the camera: runs toward it (gets bigger), arm swings over the top,
@@ -25,7 +28,8 @@ function makeClip(opts: ClipOpts = {}): Clip {
   const {
     left = false, still = false, elbowBend = 0, maxLiftDeg = 180, armAlwaysUp = false,
     brightness = 120, people = 1, ankleVis = 1, farScale = 1, noPose = false,
-    sideOn = false, headOff = 0, footOff = 0, lean = 0,
+    sideOn = false, headOff = 0, footOff = 0, lean = 0, deliveryLean = 0,
+    armDropAfterRelease = false, lateTwistAfterDrop = 0,
   } = opts;
 
   const frames: Frame[] = Array.from({ length: 40 }, (_, i) => {
@@ -40,9 +44,17 @@ function makeClip(opts: ClipOpts = {}): Clip {
     const hipY = 560;
     const shY = hipY - 180 * sc;
     const shHalf = sideOn ? 0 : 65 * sc;
-    const shMid = cx + lean * sc;
+    const post = Math.max(0, i - 30);
+    const frameLean =
+      i >= 36 && lateTwistAfterDrop
+        ? lateTwistAfterDrop
+        : post >= 2 && deliveryLean
+          ? deliveryLean
+          : lean;
+    const shMid = cx + frameLean * sc;
     const targetRad = (maxLiftDeg * Math.PI) / 180;
-    const a = armAlwaysUp ? Math.PI - targetRad : Math.PI - progress * targetRad;
+    const drop = armDropAfterRelease && i > 30 ? Math.min(1, (i - 30) / 5) * 0.9 * Math.PI : 0;
+    const a = armAlwaysUp ? Math.PI - targetRad : Math.PI - progress * targetRad - drop;
     const [bowl, other] = left ? [0, 1] : [1, 0];
     const frontLeg = left ? 1 : 0; // opposite side to the bowling arm
     const seg = 90 * sc;
@@ -91,6 +103,8 @@ const scenarios: Array<{ name: string; clip: Clip }> = [
   { name: "15. Too far from camera", clip: makeClip({ farScale: 0.2 }) },
   { name: "16. No person found", clip: makeClip({ noPose: true }) },
   { name: "17. Arm already up (no upswing)", clip: makeClip({ armAlwaysUp: true }) },
+  { name: "18. Upright peak then falls away on delivery", clip: makeClip({ deliveryLean: 100, armDropAfterRelease: true }) },
+  { name: "19. Good action with late follow-through twist", clip: makeClip({ armDropAfterRelease: true, lateTwistAfterDrop: 120 }) },
 ];
 
 const results = new Map<string, ReturnType<typeof scoreClip>>();
@@ -110,16 +124,26 @@ const repeat = scoreClip(makeClip());
 assert(good.ok && leftArm.ok && repeat.ok);
 assert.equal(good.score, leftArm.score, "left arm must score the same as right arm");
 assert.equal(good.score, repeat.score, "same clip run twice must give identical score");
+if (good.score === 100) {
+  assert(!/Bring your arm|Keep your head|Land your front foot|Stay tall/i.test(good.tip), "perfect score must not give a defect tip");
+}
 
 for (const worse of [
   "3. Head falls off to the side",
   "4. Round-arm / tilted arm",
   "5. Front foot splayed out",
   "6. Falling away to the side",
+  "18. Upright peak then falls away on delivery",
 ]) {
   const r = results.get(worse)!;
   assert(r.ok && good.score > r.score, `${worse} must score lower than a good action`);
 }
+
+const lateTwist = results.get("19. Good action with late follow-through twist")!;
+const lateLean = lateTwist.ok ? lateTwist.parts.find((p) => p.key === "lean") : null;
+assert(lateTwist.ok && lateLean?.points === 25, "late twist after the arm drops must not reduce lean score");
+const earlyDrop = results.get("18. Upright peak then falls away on delivery")!;
+assert(earlyDrop.ok && earlyDrop.score < lateTwist.score, "falling away during delivery must score lower than late twist");
 
 for (const rejected of [
   "7. Batting-like (arms stay below nose)",

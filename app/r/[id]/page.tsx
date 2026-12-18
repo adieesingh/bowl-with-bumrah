@@ -75,7 +75,7 @@ export default async function Page({ params, searchParams }: Props) {
       <section className="stack anim-rise anim-delay-1" aria-labelledby="breakdown-heading">
         <div className="stack-sm">
           <h2 id="breakdown-heading">How your score was calculated</h2>
-          <p className="muted">Measured across 3 frames around peak wrist release and compared against fast-bowling benchmarks.</p>
+          <p className="muted">Measured around peak wrist release and through delivery, compared against fast-bowling benchmarks.</p>
         </div>
         <ScoreParts parts={r.parts} />
       </section>
