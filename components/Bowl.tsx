@@ -31,11 +31,26 @@ async function hashVideo(blob: Blob): Promise<string | undefined> {
 }
 
 type FacingMode = "user" | "environment";
+type ZoomState = { min: number; max: number; step: number; value: number };
+type ZoomCapabilities = MediaTrackCapabilities & { zoom?: Partial<ZoomState> };
+type ZoomConstraintSet = MediaTrackConstraintSet & { zoom?: number };
 
-async function requestCamera(facing: FacingMode, strict = false): Promise<MediaStream> {
+// 4:3 portrait matches native mobile sensors and avoids the horizontal crop of 9:16 video modes.
+const CAMERA_VIDEO_BASE = {
+  width: { ideal: 960 },
+  height: { ideal: 1280 },
+};
+
+async function requestCamera(facing: FacingMode, strict = false, deviceId?: string): Promise<MediaStream> {
+  if (deviceId) {
+    return navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: deviceId }, ...CAMERA_VIDEO_BASE },
+      audio: false,
+    });
+  }
   try {
     return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { exact: facing }, width: { ideal: 720 }, height: { ideal: 1280 } },
+      video: { facingMode: { exact: facing }, ...CAMERA_VIDEO_BASE },
       audio: false,
     });
   } catch (err) {
@@ -45,7 +60,7 @@ async function requestCamera(facing: FacingMode, strict = false): Promise<MediaS
       (err.name === "OverconstrainedError" || err.name === "NotFoundError")
     ) {
       return navigator.mediaDevices.getUserMedia({
-        video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } },
+        video: { facingMode: facing, ...CAMERA_VIDEO_BASE },
         audio: false,
       });
     }
@@ -62,6 +77,9 @@ export function Bowl() {
   const [city, setCity] = useState("");
   const [camera, setCamera] = useState<MediaStream | null>(null);
   const [facing, setFacing] = useState<FacingMode>("user");
+  const [zoom, setZoom] = useState<ZoomState | null>(null);
+  const [lenses, setLenses] = useState<MediaDeviceInfo[]>([]);
+  const [activeLensId, setActiveLensId] = useState("");
   const [switching, setSwitching] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -111,6 +129,47 @@ export function Bowl() {
   function closeCamera() {
     cameraReq.current += 1;
     setCamera(null);
+    setZoom(null);
+    setLenses([]);
+    setActiveLensId("");
+  }
+
+  async function activateStream(stream: MediaStream, fallbackFacing: FacingMode, reqId: number) {
+    const track = stream.getVideoTracks()[0];
+    const actual = track?.getSettings().facingMode;
+    const resolvedFacing: FacingMode =
+      actual === "user" || actual === "environment" ? actual : fallbackFacing;
+
+    const caps = track?.getCapabilities?.() as ZoomCapabilities | undefined;
+    let nextZoom: ZoomState | null = null;
+    if (caps?.zoom && typeof caps.zoom.min === "number" && typeof caps.zoom.max === "number") {
+      const min = caps.zoom.min;
+      const max = caps.zoom.max;
+      const step = typeof caps.zoom.step === "number" && caps.zoom.step > 0 ? caps.zoom.step : 0.1;
+      await track.applyConstraints({ advanced: [{ zoom: min } as ZoomConstraintSet] }).catch(() => {});
+      if (cameraReq.current !== reqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      if (max > min) {
+        const applied = (track.getSettings() as ZoomConstraintSet).zoom;
+        nextZoom = { min, max, step, value: typeof applied === "number" ? applied : min };
+      }
+    }
+
+    const devices = (await navigator.mediaDevices.enumerateDevices?.().catch(() => [])) ?? [];
+    if (cameraReq.current !== reqId) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    const sidePattern = resolvedFacing === "user" ? /front|user|selfie|facetime/i : /back|rear|environment/i;
+    const sameSide = devices.filter((d) => d.kind === "videoinput" && sidePattern.test(d.label));
+
+    setFacing(resolvedFacing);
+    setZoom(nextZoom);
+    setLenses(sameSide);
+    setActiveLensId(track?.getSettings().deviceId ?? "");
+    setCamera(stream);
   }
 
   async function openCamera(target: FacingMode = facing) {
@@ -123,9 +182,7 @@ export function Bowl() {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const actual = stream.getVideoTracks()[0]?.getSettings().facingMode;
-      setFacing(actual === "user" || actual === "environment" ? actual : target);
-      setCamera(stream);
+      await activateStream(stream, target, reqId);
     } catch {
       if (cameraReq.current === reqId) {
         setCamera(null);
@@ -147,8 +204,7 @@ export function Bowl() {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      setFacing(next);
-      setCamera(stream);
+      await activateStream(stream, next, reqId);
     } catch (err) {
       if (cameraReq.current !== reqId) return;
       const missingOther =
@@ -159,7 +215,7 @@ export function Bowl() {
           fallback.getTracks().forEach((t) => t.stop());
           return;
         }
-        setCamera(fallback);
+        await activateStream(fallback, facing, reqId);
         if (missingOther) {
           setError(`No ${next === "user" ? "front" : "back"} camera was found on this device.`);
         }
@@ -170,6 +226,39 @@ export function Bowl() {
     } finally {
       if (cameraReq.current === reqId) setSwitching(false);
     }
+  }
+
+  async function switchLens() {
+    if (recording || switching || lenses.length < 2) return;
+    const idx = lenses.findIndex((d) => d.deviceId === activeLensId);
+    const nextLens = lenses[(idx + 1) % lenses.length];
+    setError("");
+    setSwitching(true);
+    const reqId = ++cameraReq.current;
+    camera?.getTracks().forEach((t) => t.stop());
+    try {
+      const stream = await requestCamera(facing, false, nextLens.deviceId);
+      if (cameraReq.current !== reqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      await activateStream(stream, facing, reqId);
+    } catch {
+      if (cameraReq.current === reqId) {
+        await openCamera(facing);
+      }
+    } finally {
+      if (cameraReq.current === reqId) setSwitching(false);
+    }
+  }
+
+  async function updateZoom(nextValue: number) {
+    if (!camera || !zoom) return;
+    const track = camera.getVideoTracks()[0];
+    if (!track) return;
+    const clamped = Math.min(zoom.max, Math.max(zoom.min, Number(nextValue.toFixed(2))));
+    setZoom((z) => (z ? { ...z, value: clamped } : null));
+    await track.applyConstraints({ advanced: [{ zoom: clamped } as ZoomConstraintSet] }).catch(() => {});
   }
 
   function record() {
@@ -271,6 +360,40 @@ export function Bowl() {
               )}
               <video ref={live} className={facing === "user" ? "is-mirrored" : undefined} autoPlay muted playsInline />
             </div>
+            {zoom && (
+              <div className="zoom-bar">
+                <button
+                  type="button"
+                  className="btn btn-secondary zoom-btn"
+                  disabled={recording || zoom.value <= zoom.min + 1e-4}
+                  onClick={() => void updateZoom(zoom.value - Math.max(zoom.step, 0.2))}
+                  aria-label="Zoom out"
+                >
+                  -
+                </button>
+                <input
+                  type="range"
+                  className="zoom-slider"
+                  min={zoom.min}
+                  max={zoom.max}
+                  step={zoom.step}
+                  value={zoom.value}
+                  disabled={recording}
+                  aria-label="Camera zoom"
+                  onChange={(e) => void updateZoom(Number(e.target.value))}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary zoom-btn"
+                  disabled={recording || zoom.value >= zoom.max - 1e-4}
+                  onClick={() => void updateZoom(zoom.value + Math.max(zoom.step, 0.2))}
+                  aria-label="Zoom in"
+                >
+                  +
+                </button>
+                <span className="zoom-readout tabular">{zoom.value.toFixed(1)}x</span>
+              </div>
+            )}
             <div className="row">
               {recording ? (
                 <button className="btn btn-primary" onClick={() => recorder.current?.stop()}>Stop</button>
@@ -288,6 +411,11 @@ export function Bowl() {
                     </svg>
                     {facing === "user" ? "Use back camera" : "Use front camera"}
                   </button>
+                  {lenses.length > 1 && (
+                    <button type="button" className="btn btn-secondary" disabled={switching} onClick={() => void switchLens()}>
+                      Switch lens ({Math.max(1, lenses.findIndex((d) => d.deviceId === activeLensId) + 1)}/{lenses.length})
+                    </button>
+                  )}
                   <button type="button" className="btn btn-secondary" onClick={closeCamera}>Close camera</button>
                 </>
               )}

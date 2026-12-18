@@ -556,6 +556,29 @@ main.wrap {
 .stage video.is-mirrored { transform: scaleX(-1); }
 .stage canvas { position: absolute; inset: 0; height: 100%; pointer-events: none; }
 
+.zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.zoom-btn {
+  min-width: var(--tap);
+  padding: 0;
+  font-size: 1.125rem;
+}
+.zoom-slider {
+  flex: 1;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.zoom-readout {
+  min-width: 3.2em;
+  text-align: right;
+  font-size: var(--size-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
 .viewfinder-corners {
   position: absolute;
   inset: 12px;
