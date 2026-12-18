@@ -19,7 +19,7 @@ function landmarker() {
         runningMode: "IMAGE", // every frame judged on its own: repeatable
         numPoses: 2,
       });
-    return make("GPU").catch(() => make("CPU"));
+    return make("CPU").catch(() => make("GPU"));
   })().catch((e) => {
     loading = null;
     throw e;
@@ -43,6 +43,7 @@ export async function extractClip(blob: Blob, onProgress: (done: number, label: 
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
+    video.pause();
     const ready = once(video, "loadeddata");
     video.src = url;
     await ready;

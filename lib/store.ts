@@ -69,17 +69,52 @@ const fromDb = (r: {
   createdAt: r.createdAt.toISOString(),
 });
 
-/** Returns false if this exact movement was already submitted. */
-export async function saveResult(r: Row): Promise<boolean> {
-  const saveLocal = () => {
-    if (memory.some((m) => m.fingerprint === r.fingerprint)) return false;
+export type SaveOutcome = { saved: true; id: string } | { saved: false; id: string | null };
+
+function metricNum(measured: string): number | null {
+  const m = /-?\d+(?:\.\d+)?/.exec(measured);
+  return m ? Number(m[0]) : null;
+}
+
+function sameDelivery(a: Result, b: Pick<Result, "score" | "parts">): boolean {
+  if (Math.abs(a.score - b.score) > 3) return false;
+  if (a.parts.length !== b.parts.length) return false;
+  for (const part of b.parts) {
+    const other = a.parts.find((p) => p.key === part.key);
+    if (!other) return false;
+    const n1 = metricNum(other.measured);
+    const n2 = metricNum(part.measured);
+    if (n1 === null || n2 === null) return false;
+    const tol = part.key === "head" || part.key === "foot" ? 0.03 : 2; // torso lengths vs degrees
+    if (Math.abs(n1 - n2) > tol) return false;
+  }
+  return true;
+}
+
+/** Returns `{ saved: false, id }` if this exact or near-identical movement was already submitted. */
+export async function saveResult(r: Row): Promise<SaveOutcome> {
+  const saveLocal = (): SaveOutcome => {
+    const existing = memory.find(
+      (m) => m.fingerprint === r.fingerprint || (m.createdAt >= weekStart() && sameDelivery(m, r)),
+    );
+    if (existing) return { saved: false, id: existing.id };
     memory.push(r);
-    return true;
+    return { saved: true, id: r.id };
   };
   const s = db();
   if (!s) return saveLocal();
   try {
     await s.result.deleteMany({ where: { createdAt: { lt: new Date(cutoff()) } } });
+    const candidates = await s.result.findMany({
+      where: {
+        createdAt: { gte: new Date(weekStart()) },
+        score: { gte: r.score - 3, lte: r.score + 3 },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 50,
+    });
+    const near = candidates.map(fromDb).find((c) => sameDelivery(c, r));
+    if (near) return { saved: false, id: near.id };
     await s.result.create({
       data: {
         id: r.id,
@@ -92,9 +127,15 @@ export async function saveResult(r: Row): Promise<boolean> {
         createdAt: new Date(r.createdAt),
       },
     });
-    return true;
+    return { saved: true, id: r.id };
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return false;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const existing = await s.result.findUnique({
+        where: { fingerprint: r.fingerprint },
+        select: { id: true },
+      });
+      return { saved: false, id: existing?.id ?? null };
+    }
     if (fallbackMemory(error)) return saveLocal();
     throw error;
   }
@@ -129,6 +170,25 @@ export async function topTen(): Promise<Result[]> {
     return data.map(fromDb);
   } catch (error) {
     if (fallbackMemory(error)) return topLocal();
+    throw error;
+  }
+}
+
+/** Every result still kept (last 30 days), newest first. For reviewers only; never shown publicly. */
+export async function allResults(): Promise<Result[]> {
+  const allLocal = () =>
+    memory.filter((m) => m.createdAt > cutoff()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 500);
+  const s = db();
+  if (!s) return allLocal();
+  try {
+    const data = await s.result.findMany({
+      where: { createdAt: { gt: new Date(cutoff()) } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+    });
+    return data.map(fromDb);
+  } catch (error) {
+    if (fallbackMemory(error)) return allLocal();
     throw error;
   }
 }

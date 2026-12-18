@@ -5,13 +5,16 @@ import { Replay } from "@/components/Replay";
 import { Share } from "@/components/Share";
 import { getResult } from "@/lib/store";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ duplicate?: string }>;
+};
 
 const TARGETS: Record<string, string> = {
-  knee: "Full marks: 170°+ straight front leg at release",
   arm: "Full marks: bowling arm within 10° of vertical",
-  trunk: "Full marks: 10°–35° forward body lean",
-  reach: "Full marks: wrist 0.2–1.0 torso lengths ahead of front foot",
+  head: "Full marks: head within 0.45 torso lengths of the front foot",
+  foot: "Full marks: front foot within 0.3 torso lengths of its hip",
+  lean: "Full marks: body within 20° of vertical",
 };
 
 function tierLabel(score: number) {
@@ -28,9 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title, openGraph: { title, description: "Got the action? Prove it." } };
 }
 
-export default async function Page({ params }: Props) {
-  const r = await getResult((await params).id);
+export default async function Page({ params, searchParams }: Props) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const r = await getResult(id);
   if (!r) notFound();
+  const isDuplicate = query.duplicate === "1";
 
   const radius = 84;
   const circumference = 2 * Math.PI * radius;
@@ -38,6 +43,12 @@ export default async function Page({ params }: Props) {
 
   return (
     <div className="stack-lg">
+      {isDuplicate && (
+        <div className="card coach-card stack-sm" role="status">
+          <span className="kicker">Duplicate clip</span>
+          <p>You&apos;ve already bowled this clip — showing the saved score without adding another leaderboard entry.</p>
+        </div>
+      )}
       <section className="card score-panel anim-rise">
         <span className="kicker">{r.name} · {r.city}</span>
         <h1>{r.name}&apos;s Bumrah Score</h1>

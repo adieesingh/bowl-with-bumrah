@@ -2,7 +2,21 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Style guide | Bowl Like Bumrah" };
 
-const colors = ["bg", "surface", "surface-elevated", "text", "muted", "primary", "on-primary", "accent", "success", "danger", "line"];
+const colors = [
+  "bg",
+  "surface",
+  "surface-elevated",
+  "text",
+  "muted",
+  "primary",
+  "on-primary",
+  "secondary-accent",
+  "accent",
+  "success",
+  "danger",
+  "line",
+  "line-strong",
+];
 const sizes = ["xs", "sm", "md", "lg", "xl", "score"];
 const spaces = [1, 2, 3, 4, 5, 6];
 const buttons = ["primary", "secondary", "ghost"];
@@ -44,7 +58,10 @@ export default function Page() {
 
       <div className="card stack">
         <h2>Radius and shadow</h2>
-        <div className="sg-radius-box">--radius, --shadow</div>
+        <div className="grid-2">
+          <div className="sg-radius-box">--radius (12px), --shadow</div>
+          <div className="sg-radius-box" style={{ borderRadius: "var(--radius-sm)" }}>--radius-sm (8px)</div>
+        </div>
       </div>
 
       <div className="card stack">

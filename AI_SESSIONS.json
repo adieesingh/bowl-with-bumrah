@@ -1,9 +1,21 @@
-[
-  {
-    "id": "9aa53905-e75a-4fa5-ae1d-e85a030dd5d6",
-    "tool": "Antigravity CLI (agy)",
-    "date": "2026-12-13",
-    "summary": "Project flow walkthrough, UI/UX redesign (custom fast-bowler hero artwork, stadium royal-blue/sky/emerald palette without yellow, SVG motion & score ring), PDF brief alignment, DB fallback & Prisma migration, and real-clip scoring/IndexedDB fixes.",
-    "logFile": "ai-logs/session-2026-12-13.json"
-  }
-]
+{
+  "sessions": [
+    {
+      "id": "9aa53905-e75a-4fa5-ae1d-e85a030dd5d6",
+      "tool": "Antigravity CLI (agy)",
+      "model": "gemini-4-hydrogen-high",
+      "exportedLog": "ai-logs/session.json",
+      "exportedAt": "2026-12-14T07:35:00+05:30",
+      "promptsCount": 18,
+      "summary": "Explored project flow, redesigned UI without L&T branding, added custom bowler hero image & animated overlays, aligned camera placement diagram, debugged mobile video clips, and exported session log."
+    },
+    {
+      "id": "e48b0064-aa41-41be-9141-f05e4eb41cef",
+      "tool": "Antigravity CLI (agy)",
+      "model": "gemini-4-hydrogen-high",
+      "exportedAt": "2026-12-14T10:05:00+05:30",
+      "promptsCount": 2,
+      "summary": "Audited project against Final Assignment PDF; fixed opengraph-image.tsx filename typo, repeatability handling for duplicate clip fingerprints, Home/Hero/Styleguide alignment, and added README.md, .env.example, AI_USAGE.md, and AI_SESSIONS.json."
+    }
+  ]
+}

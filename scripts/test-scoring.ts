@@ -2,43 +2,142 @@ import assert from "node:assert";
 import { scoreClip } from "../lib/scoring";
 import type { Clip, Frame, Point } from "../lib/types";
 
-// Synthetic stick figure: runs left to right, arm swings over the top, releases at frame 30.
-function clip({ left = false, still = false, kneeBend = 0 } = {}): Clip {
-  const frames: Frame[] = Array.from({ length: 40 }, (_, i) => {
-    const p: Point[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 1 }));
-    const set = (k: number, x: number, y: number) => (p[k] = { x: x / 1000, y: y / 1000, v: 1 });
-    const x = still ? 500 : 200 + i * 10;
-    const a = Math.PI - (Math.min(i, 30) / 30) * Math.PI; // wrist: down -> straight up
-    const [bowl, other] = left ? [0, 1] : [1, 0]; // offsets: 11/12 style pairs
-    set(0, x + 30, 330);
-    for (const s of [0, 1]) {
-      set(11 + s, x + 30, 380);
-      set(23 + s, x, 560);
-      set(25 + s, x + 20 + kneeBend, 700);
-      set(27 + s, x + 40, 840);
-    }
-    set(13 + bowl, x + 30 + 90 * Math.sin(a), 380 - 90 * Math.cos(a));
-    set(15 + bowl, x + 30 + 180 * Math.sin(a), 380 - 180 * Math.cos(a));
-    set(13 + other, x + 40, 460);
-    set(15 + other, x + 50, 540);
-    return { t: (i + 0.5) / 20, pose: p, people: 1 };
-  });
-  return { width: 1000, height: 1000, fps: 20, brightness: 120, frames };
-}
-
-const run = (c: Clip) => {
-  const r = scoreClip(c);
-  console.log(r.ok ? `score ${r.score} ${r.leftArm ? "left" : "right"}` : `rejected: ${r.reason}`);
-  return r;
+type ClipOpts = {
+  left?: boolean;
+  still?: boolean; // no run-up toward the camera
+  elbowBend?: number;
+  maxLiftDeg?: number;
+  armAlwaysUp?: boolean;
+  brightness?: number;
+  people?: number;
+  ankleVis?: number;
+  farScale?: number;
+  noPose?: boolean;
+  sideOn?: boolean; // shoulders overlap, as in a side view
+  headOff?: number; // px, head pushed sideways
+  footOff?: number; // px, front foot placed sideways
+  lean?: number; // px, shoulders pushed sideways over the hips
 };
 
-const right = run(clip());
-const leftArm = run(clip({ left: true }));
-const bent = run(clip({ kneeBend: 60 }));
-const still = run(clip({ still: true }));
-assert(right.ok && leftArm.ok && bent.ok);
-assert.equal(right.score, leftArm.score, "left arm must score the same as right arm");
-assert(right.score > bent.score, "braced knee must beat bent knee");
-assert(!still.ok, "no run-up must be rejected");
-assert(!run({ ...clip(), brightness: 10 }).ok);
+// Synthetic stick figure facing the camera: runs toward it (gets bigger), arm swings over the top,
+// releases at frame 30. Real clips are needed to tune the thresholds; these only check the rules.
+function makeClip(opts: ClipOpts = {}): Clip {
+  const {
+    left = false, still = false, elbowBend = 0, maxLiftDeg = 180, armAlwaysUp = false,
+    brightness = 120, people = 1, ankleVis = 1, farScale = 1, noPose = false,
+    sideOn = false, headOff = 0, footOff = 0, lean = 0,
+  } = opts;
+
+  const frames: Frame[] = Array.from({ length: 40 }, (_, i) => {
+    if (noPose) return { t: (i + 0.5) / 20, pose: null, people: 0 };
+
+    const p: Point[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 1 }));
+    const set = (k: number, x: number, y: number, v = 1) => (p[k] = { x: x / 1000, y: y / 1000, v });
+
+    const progress = Math.min(i, 30) / 30;
+    const sc = (still ? 1 : 0.6 + 0.4 * progress) * farScale; // bigger as the bowler nears the camera
+    const cx = 500;
+    const hipY = 560;
+    const shY = hipY - 180 * sc;
+    const shHalf = sideOn ? 0 : 65 * sc;
+    const shMid = cx + lean * sc;
+    const targetRad = (maxLiftDeg * Math.PI) / 180;
+    const a = armAlwaysUp ? Math.PI - targetRad : Math.PI - progress * targetRad;
+    const [bowl, other] = left ? [0, 1] : [1, 0];
+    const frontLeg = left ? 1 : 0; // opposite side to the bowling arm
+    const seg = 90 * sc;
+
+    set(0, shMid + headOff * sc, shY - 50 * sc);
+    for (const s of [0, 1]) {
+      const side = s === 0 ? -1 : 1;
+      set(11 + s, shMid + side * shHalf, shY);
+      const hx = cx + side * 45 * sc;
+      set(23 + s, hx, hipY);
+      set(25 + s, hx, hipY + 140 * sc);
+      set(27 + s, hx + (s === frontLeg ? footOff * sc : 0), hipY + 280 * sc, ankleVis);
+    }
+
+    const shBowl = shMid + (bowl === 0 ? -1 : 1) * shHalf;
+    const elX = shBowl + seg * Math.sin(a);
+    const elY = shY - seg * Math.cos(a);
+    const wrA = a + (elbowBend * Math.PI) / 180;
+    set(13 + bowl, elX, elY);
+    set(15 + bowl, elX + seg * Math.sin(wrA), elY - seg * Math.cos(wrA));
+    const shOther = shMid + (other === 0 ? -1 : 1) * shHalf;
+    set(13 + other, shOther, shY + 80 * sc);
+    set(15 + other, shOther, shY + 160 * sc);
+
+    return { t: (i + 0.5) / 20, pose: p, people };
+  });
+
+  return { width: 1000, height: 1000, fps: 20, brightness, frames };
+}
+
+const scenarios: Array<{ name: string; clip: Clip }> = [
+  { name: "1. Good front-view action (right)", clip: makeClip() },
+  { name: "2. Left-arm good action (mirrored)", clip: makeClip({ left: true }) },
+  { name: "3. Head falls off to the side", clip: makeClip({ headOff: 120 }) },
+  { name: "4. Round-arm / tilted arm", clip: makeClip({ maxLiftDeg: 145 }) },
+  { name: "5. Front foot splayed out", clip: makeClip({ footOff: 90 }) },
+  { name: "6. Falling away to the side", clip: makeClip({ lean: 110 }) },
+  { name: "7. Batting-like (arms stay below nose)", clip: makeClip({ maxLiftDeg: 75 }) },
+  { name: "8. Two people in frame", clip: makeClip({ people: 2 }) },
+  { name: "9. Very dark clip", clip: makeClip({ brightness: 10 }) },
+  { name: "10. Standing still (no run-up)", clip: makeClip({ still: true }) },
+  { name: "11. Walking past camera (no overhead swing)", clip: makeClip({ maxLiftDeg: 25 }) },
+  { name: "12. Bent-arm throw (elbow < 115 deg)", clip: makeClip({ elbowBend: 95 }) },
+  { name: "13. Side-on filming", clip: makeClip({ sideOn: true }) },
+  { name: "14. Feet out of frame", clip: makeClip({ ankleVis: 0.2 }) },
+  { name: "15. Too far from camera", clip: makeClip({ farScale: 0.2 }) },
+  { name: "16. No person found", clip: makeClip({ noPose: true }) },
+  { name: "17. Arm already up (no upswing)", clip: makeClip({ armAlwaysUp: true }) },
+];
+
+const results = new Map<string, ReturnType<typeof scoreClip>>();
+for (const s of scenarios) {
+  const r = scoreClip(s.clip);
+  results.set(s.name, r);
+  console.log(
+    r.ok
+      ? `${s.name} => score ${r.score}/100 (${r.leftArm ? "left" : "right"}) | ${r.parts.map((p) => p.measured).join("; ")}`
+      : `${s.name} => rejected: ${r.reason}`,
+  );
+}
+
+const good = results.get("1. Good front-view action (right)")!;
+const leftArm = results.get("2. Left-arm good action (mirrored)")!;
+const repeat = scoreClip(makeClip());
+assert(good.ok && leftArm.ok && repeat.ok);
+assert.equal(good.score, leftArm.score, "left arm must score the same as right arm");
+assert.equal(good.score, repeat.score, "same clip run twice must give identical score");
+
+for (const worse of [
+  "3. Head falls off to the side",
+  "4. Round-arm / tilted arm",
+  "5. Front foot splayed out",
+  "6. Falling away to the side",
+]) {
+  const r = results.get(worse)!;
+  assert(r.ok && good.score > r.score, `${worse} must score lower than a good action`);
+}
+
+for (const rejected of [
+  "7. Batting-like (arms stay below nose)",
+  "8. Two people in frame",
+  "9. Very dark clip",
+  "10. Standing still (no run-up)",
+  "11. Walking past camera (no overhead swing)",
+  "12. Bent-arm throw (elbow < 115 deg)",
+  "13. Side-on filming",
+  "14. Feet out of frame",
+  "15. Too far from camera",
+  "16. No person found",
+  "17. Arm already up (no upswing)",
+]) {
+  assert(!results.get(rejected)!.ok, `${rejected} must be rejected`);
+}
+
+const side = results.get("13. Side-on filming")!;
+assert(!side.ok && /side view/i.test(side.reason), "side-on clips must say they are a side view");
+
 console.log("all checks passed");

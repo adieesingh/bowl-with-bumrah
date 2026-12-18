@@ -13,7 +13,7 @@ export default async function Page() {
         <div className="stack-sm">
           <span className="kicker">Weekly standings</span>
           <h1>This week&apos;s top 10</h1>
-          <p className="muted">Resets every Monday at 00:00 IST.</p>
+          <p className="muted">Resets every Monday at 00:00 IST. <a href="/api/leaderboard">Data as JSON</a></p>
         </div>
         <Link className="btn btn-primary" href="/bowl">Bowl now</Link>
       </div>
@@ -21,7 +21,7 @@ export default async function Page() {
       {rows.length === 0 ? (
         <div className="card card-lg stack card-start">
           <h2>No balls bowled yet this week</h2>
-          <p className="muted">Be the first on this week&apos;s board by recording or uploading a side-on delivery.</p>
+          <p className="muted">Be the first on this week&apos;s board by recording or uploading a front-view delivery.</p>
           <Link className="btn btn-secondary" href="/bowl">Bowl now</Link>
         </div>
       ) : (

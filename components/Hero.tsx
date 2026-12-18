@@ -35,7 +35,7 @@ export function Hero() {
             src="/images/bumrah-action.jpg"
             width={1200}
             height={900}
-            alt="Fast bowler in a side-on release position with a braced front leg and vertical bowling arm"
+            alt="Fast bowler at the point of release with a braced front leg and vertical bowling arm"
             className="hero-img"
             preload
           />
@@ -67,11 +67,17 @@ export function Hero() {
 
             <path
               className="hero-trail"
-              d="M202 30 Q 295 85, 386 218"
+              d="M202 30 Q 285 95, 354 248"
               fill="none"
               strokeWidth="2.5"
               strokeLinecap="round"
             />
+            <g className="hero-stumps" fill="none" strokeWidth="2.2" strokeLinecap="round">
+              <line x1="354" y1="220" x2="354" y2="254" />
+              <line x1="362" y1="220" x2="362" y2="254" />
+              <line className="hero-stump-fly" x1="370" y1="220" x2="370" y2="254" />
+              <line className="hero-bail-fly" x1="353" y1="217" x2="369" y2="217" />
+            </g>
             <circle className="hero-ball" r="5" cx="0" cy="0">
               <animateMotion
                 dur="2.8s"
@@ -80,7 +86,7 @@ export function Hero() {
                 keyTimes="0;0.58;1"
                 calcMode="spline"
                 keySplines="0.35 0 0.25 1; 0 0 1 1"
-                path="M202 30 Q 295 85, 386 218"
+                path="M202 30 Q 285 95, 354 248"
               />
             </circle>
           </svg>
@@ -89,7 +95,7 @@ export function Hero() {
       <figcaption className="hero-hud">
         <span className="hero-hud-live">
           <span className="rec-dot" aria-hidden="true" />
-          <strong>Coach benchmark</strong> · Side-on pose tracking
+          <strong>Coach benchmark</strong> · Front-view pose tracking
         </span>
         <span className="tabular">33 joints · 100 pts</span>
       </figcaption>
