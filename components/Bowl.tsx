@@ -30,13 +30,39 @@ async function hashVideo(blob: Blob): Promise<string | undefined> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+type FacingMode = "user" | "environment";
+
+async function requestCamera(facing: FacingMode, strict = false): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { exact: facing }, width: { ideal: 720 }, height: { ideal: 1280 } },
+      audio: false,
+    });
+  } catch (err) {
+    if (
+      !strict &&
+      err instanceof DOMException &&
+      (err.name === "OverconstrainedError" || err.name === "NotFoundError")
+    ) {
+      return navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } },
+        audio: false,
+      });
+    }
+    throw err;
+  }
+}
+
 export function Bowl() {
   const router = useRouter();
   const live = useRef<HTMLVideoElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  const cameraReq = useRef(0);
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
   const [camera, setCamera] = useState<MediaStream | null>(null);
+  const [facing, setFacing] = useState<FacingMode>("user");
+  const [switching, setSwitching] = useState(false);
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -82,15 +108,67 @@ export function Bowl() {
     }
   }
 
-  async function openCamera() {
+  function closeCamera() {
+    cameraReq.current += 1;
+    setCamera(null);
+  }
+
+  async function openCamera(target: FacingMode = facing) {
     setError("");
+    const reqId = ++cameraReq.current;
+    camera?.getTracks().forEach((t) => t.stop());
     try {
-      setCamera(await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 720 }, height: { ideal: 1280 } },
-        audio: false,
-      }));
+      const stream = await requestCamera(target);
+      if (cameraReq.current !== reqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      const actual = stream.getVideoTracks()[0]?.getSettings().facingMode;
+      setFacing(actual === "user" || actual === "environment" ? actual : target);
+      setCamera(stream);
     } catch {
-      setError("We couldn't open the camera. Allow camera access, or upload a video instead.");
+      if (cameraReq.current === reqId) {
+        setCamera(null);
+        setError("We couldn't open the camera. Allow camera access, or upload a video instead.");
+      }
+    }
+  }
+
+  async function switchCamera() {
+    if (recording || switching) return;
+    const next: FacingMode = facing === "user" ? "environment" : "user";
+    setError("");
+    setSwitching(true);
+    const reqId = ++cameraReq.current;
+    camera?.getTracks().forEach((t) => t.stop());
+    try {
+      const stream = await requestCamera(next, true);
+      if (cameraReq.current !== reqId) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      setFacing(next);
+      setCamera(stream);
+    } catch (err) {
+      if (cameraReq.current !== reqId) return;
+      const missingOther =
+        err instanceof DOMException && (err.name === "OverconstrainedError" || err.name === "NotFoundError");
+      try {
+        const fallback = await requestCamera(facing);
+        if (cameraReq.current !== reqId) {
+          fallback.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        setCamera(fallback);
+        if (missingOther) {
+          setError(`No ${next === "user" ? "front" : "back"} camera was found on this device.`);
+        }
+      } catch {
+        setCamera(null);
+        setError("We couldn't switch the camera. Allow camera access, or upload a video instead.");
+      }
+    } finally {
+      if (cameraReq.current === reqId) setSwitching(false);
     }
   }
 
@@ -103,7 +181,7 @@ export function Bowl() {
     rec.onstop = () => {
       clearTimeout(timer);
       setRecording(false);
-      setCamera(null);
+      closeCamera();
       void analyse(new Blob(chunks, { type: rec.mimeType }));
     };
     recorder.current = rec;
@@ -191,16 +269,27 @@ export function Bowl() {
                   </div>
                 </>
               )}
-              <video ref={live} autoPlay muted playsInline />
+              <video ref={live} className={facing === "user" ? "is-mirrored" : undefined} autoPlay muted playsInline />
             </div>
             <div className="row">
               {recording ? (
                 <button className="btn btn-primary" onClick={() => recorder.current?.stop()}>Stop</button>
               ) : (
-                <button className="btn btn-primary" onClick={record}>Start recording ({MAX_SECONDS}s max)</button>
+                <button className="btn btn-primary" disabled={switching} onClick={record}>Start recording ({MAX_SECONDS}s max)</button>
               )}
               {!recording && (
-                <button className="btn btn-secondary" onClick={() => setCamera(null)}>Close camera</button>
+                <>
+                  <button type="button" className="btn btn-secondary" disabled={switching} onClick={() => void switchCamera()}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                      <path d="M16 16h5v5" />
+                    </svg>
+                    {facing === "user" ? "Use back camera" : "Use front camera"}
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={closeCamera}>Close camera</button>
+                </>
               )}
             </div>
           </div>
@@ -208,7 +297,7 @@ export function Bowl() {
           <div className="stack">
             <h2>2. Capture or upload</h2>
             <div className="row">
-              <button className="btn btn-primary" disabled={!ready} onClick={openCamera}>
+              <button className="btn btn-primary" disabled={!ready} onClick={() => void openCamera(facing)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="2" y="6" width="15" height="12" rx="2" />
                   <path d="M17 10l5-3v10l-5-3z" />
