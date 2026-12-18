@@ -338,20 +338,48 @@ main.wrap {
   animation: reticleFade 3.6s ease-in-out infinite;
 }
 .hero-axis {
-  stroke: rgb(56 189 248 / 0.6);
+  stroke: rgb(56 189 248 / 0.72);
+}
+.hero-scanline {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgb(44 230 155 / 0.7), rgb(56 189 248 / 0.85), transparent);
+  box-shadow: 0 0 18px rgb(44 230 155 / 0.55);
+  pointer-events: none;
+  animation: heroScan 3.8s ease-in-out infinite;
+}
+.hero-pulse-ring {
+  stroke: var(--color-primary);
+  transform-origin: 173px 30px;
+  animation: releasePulse 2.4s ease-out infinite;
+}
+.hero-pulse-ring-2 {
+  stroke: var(--color-secondary-accent);
+  animation-delay: 0.7s;
+}
+.hero-callout rect {
+  fill: rgb(6 16 40 / 0.86);
+  stroke: rgb(44 230 155 / 0.65);
+  stroke-width: 1;
+}
+.hero-callout text {
+  fill: var(--color-primary);
+  font: 600 9.5px var(--font-body);
+  letter-spacing: 0.06em;
 }
 .hero-trail {
   stroke: var(--color-primary);
-  stroke-dasharray: 280;
-  stroke-dashoffset: 280;
+  stroke-dasharray: 170;
+  stroke-dashoffset: 170;
   opacity: 0.85;
-  animation: trailShoot 2.8s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+  animation: trailShoot 2.6s cubic-bezier(0.35, 0, 0.25, 1) infinite;
 }
 .hero-ball {
   fill: var(--color-accent);
   stroke: var(--color-text);
   stroke-width: 1.25;
-  animation: ballFade 2.8s ease-out infinite;
+  animation: ballFade 2.6s ease-out infinite;
 }
 .hero-stumps {
   stroke: var(--color-text);
@@ -388,6 +416,15 @@ main.wrap {
   font-weight: 600;
 }
 
+@keyframes heroScan {
+  0% { transform: translateY(-4px); opacity: 0; }
+  12%, 88% { opacity: 0.9; }
+  100% { transform: translateY(360px); opacity: 0; }
+}
+@keyframes releasePulse {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
 @keyframes heroPan {
   0% { transform: scale(1) translate3d(0, 0, 0); }
   100% { transform: scale(1.04) translate3d(-0.8%, 0.4%, 0); }
@@ -401,9 +438,9 @@ main.wrap {
   50% { opacity: 0.88; }
 }
 @keyframes trailShoot {
-  0% { stroke-dashoffset: 280; opacity: 0; }
+  0% { stroke-dashoffset: 170; opacity: 0; }
   12% { opacity: 0.9; }
-  58% { stroke-dashoffset: 0; opacity: 0.9; }
+  62% { stroke-dashoffset: 0; opacity: 0.9; }
   85%, 100% { stroke-dashoffset: 0; opacity: 0.14; }
 }
 @keyframes ballFade {
@@ -953,6 +990,8 @@ main.wrap {
 @media (prefers-reduced-motion: reduce) {
   .rec-dot,
   .hero-pan,
+  .hero-scanline,
+  .hero-pulse-ring,
   .hero-joints,
   .hero-reticle,
   .hero-trail,
